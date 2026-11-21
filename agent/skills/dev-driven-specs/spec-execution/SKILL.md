@@ -1,102 +1,131 @@
 ---
 name: spec-execution
-description: Execute one chapter, a chapter range, or an entire development-driven specification autonomously.
+description: Execute one chapter, a chapter range, or an entire development-driven specification using visible independent graders and retained regressions.
 type: loadable
 depends: coding visible-reasoning
 ---
 
 # Execute the specification
 
-Before starting, explicitly load [coding](../coding/SKILL.md) and
-[visible-reasoning](../visible-reasoning/SKILL.md) as active instructions unless
-already loaded. Do not assume the `depends` metadata activates them. If your
-agent cannot load skills, ask the human to add their bodies to persistent
-instructions. Reading the files once is not equivalent to keeping them active.
+Explicitly load [coding](../coding/SKILL.md) and
+`visible-reasoning` unless already active. Do not
+assume dependency metadata activates them. If loading is unavailable, ask the human
+to add their bodies to persistent instructions; reading once is not activation.
 
-You are both builder and coordinator. Execute the assigned scope yourself, keeping
-the coding and visible-reasoning dependencies active. Retain your work and understanding across chapters;
-do not launch a new student or orchestration process for each one.
+You are the implementation builder for the assigned execution. Keep your work and
+understanding across chapters; do not create a fresh builder or orchestration
+process for each chapter. Follow the agreed scope and keep the human/orchestrator
+informed about consequential choices, failures, and evidence.
 
-## Establish the scope
+## Establish scope and access
 
-Agree on the specification version, assigned chapter or range, starting code,
-separate solution workspace, grader commands, resources and authority. The scope
-may be the whole book. Preserve the previous implementation and unrelated work.
-Before executing the book again, read its **crossover chapter**. Incorporate every
-recorded fix's lesson into the chapters that should have prevented the problem,
-including their exercises and graders where appropriate. Record where each lesson
-was incorporated so none is lost. This is correction from observed use, not permission
-to invent requirements or redesign the specification before executing it.
+Agree on the specification version, chapter/range, starting code, solution workspace,
+grader entry points, resources, and authority. Preserve the previous implementation
+and unrelated work. Before re-execution, read the crossover teaching and ensure its
+accepted lessons are incorporated into the relevant construction requirements;
+ask about missing or conflicting corrections rather than inventing a redesign.
 
-A fresh execution tests the teaching without the author's private context. Do not
-consult the target reference, earlier target solutions, private repair discussions,
-grader source or private fixtures. Use accepted prerequisites and your own earlier
-chapter work. Published crossover lessons are part of the specification, not private
-repair hints or permission to inspect the previous solution. A separate directory
-alone is not an access sandbox.
+You may inspect grader source, flags, fixtures, input snippets, expected outputs,
+and comparison rules. You may read your own solution and authorized prerequisite
+code. You must not inspect existing target solutions or private solution/repair
+history. Test data is not a reference solution. A separate directory alone is not
+an access sandbox; respect read-only grader and solution boundaries.
 
-## Execute each assigned chapter
+The orchestrator may consult an existing solution for clarification, but that does
+not authorize you to inspect it or receive a replacement implementation. Ask the
+orchestrator questions whenever requirements, diagnostics, or test expectations
+are unclear. Record assistance accurately.
 
-Read the chapter in full and inspect the existing implementation. Build the
-increment, run relevant tests and the external grader, and exercise the actual
-application within authority. Extend the real earlier system, not a stub or a
-parallel fixture-shaped implementation. Inspect correctness, simplicity, ownership
-and integration, not just a PASS label.
+## Build the real increment
 
-For a chapter trial during writing, do not launch reviewers: the author has already
-completed the code and chapter reviews. Ask the author questions as needed, pass
-the required graders, and return your results and chapter feedback. The human decides
-whether to advance; do not begin the next chapter on your own.
+Read the chapter in full, including plain-language teaching and exercises. Inspect
+your permitted earlier implementation and extend it, rather than build a parallel
+fixture-shaped system. You own solution-code changes. The orchestrator edits
+teaching and grader code/fixtures, not your implementation; ask for clarification
+rather than a patch from a hidden target solution.
 
-During a separately authorized autonomous execution, use a separate-context
-[code reviewer](../codebook-code-reviewer/SKILL.md) only when useful and authorized.
-Call it once and incorporate feedback yourself, without reviewer iteration. Keep
-checks and notes proportionate and reuse valid evidence for unchanged work.
+Graders are external to the solution and written independently of the implementation
+languages selected for the book. For a C#-to-Lyric book they use neither C# nor Lyric.
+You may read them, but must not edit their code, fixtures, expected outputs, or
+retained/chapter-only classifications to obtain a pass. Report a suspected grader
+bug to the orchestrator and rerun after an authorized correction.
 
-Investigate failures and correct their actual cause: implementation, teaching,
-grader or setup. Report suspected private grader defects rather than changing its
-source. The author may correct graders to match the agreed requirements; rerun them
-when corrected. Ask about ambiguity instead of inventing requirements. Return useful
-clarifications to the author and identify assisted results honestly. Your repaired
-code does not prove the original teaching sufficient, but that is not permission
-to rerun a passing student: discuss any proposed rerun with the human first. Repeated failure calls for diagnosis,
-not blind retries or weakened grading.
+You may write diagnostic tests to verify your own work. Only designated graders
+and their fixtures are preserved across executions; your tests do not automatically
+become retained requirements and cannot substitute for the published graders.
 
-During a whole-specification run, when the chapter's requirements are met, continue
-to the next chapter within the agreed scope. Routine completion and progress reports are not reasons to wait for
-human approval. Ask when consequential ambiguity, a scope/design change, missing
-authority or a resource limit needs the human. New attempts never reset budgets
-or permissions. Report blocked and unperformed checks rather than counting them
-as successful.
+For a successful command-line case, verify exit code 0 and the specified stdout,
+plus any required stderr/artifact behavior. For a negative case, verify the specified
+nonzero exit and diagnostics. A crash, timeout, unrelated exception, or arbitrary
+failure is not the expected rejection. Follow the published normalization rules;
+do not broaden them to hide incorrect output. Implement the error interface taught
+by the chapter alongside the successful behavior.
+
+Inspection flags/modes must exercise the actual compiler components and emit their
+documented results. Do not hardcode test input/output pairs. Retain earlier modes
+as later compiler phases arrive; an explicitly bounded lexer mode can stop before
+parsing, but ordinary compilation cannot bypass required safety checks.
+
+## Run the cumulative checks
+
+Each chapter identifies **retained** checks and **chapter-only** checks. To complete
+chapter N, pass every retained check introduced through N, plus all applicable
+chapter-N-only checks. Chapter-only milestone checks need not run on later
+implementations unless the book says otherwise. They are not a license to drop
+behavioral regressions. Run the suite's documented commands rather than just the
+latest test or a remembered PASS from an earlier implementation.
+
+Most retained checks should be fast enough to run routinely. Run separately listed
+slow checks when required. Report blocked or unperformed checks as such. Passing
+behavioral graders does not replace ownership, architecture, cleanup, or human-use
+requirements. Exercise the actual application within authority and review your own
+code against the stated design, not just its output.
+
+Investigate whether a failure comes from your implementation, the teaching, a grader,
+or setup. Correct the actual cause; do not blindly retry or weaken tests. After a
+grader correction, rerun the applicable retained and current checks as directed.
+Return clarification notes to the author so the next student does not depend on
+this private conversation.
+
+## Respect trial and execution boundaries
+
+For a chapter trial during writing, do not launch reviewers or begin the next chapter
+on your own. The author owns the review process. Pass the required current and
+retained checks, report results and teaching feedback, and let the human decide
+whether to advance. A passing student is not automatically rerun after prose polish.
+
+During a separately authorized whole-book execution, continue to the next chapter
+when its requirements are met. Routine progress reports do not require a stop.
+A separate-context [code reviewer](../codebook-code-reviewer/SKILL.md) may be called
+once when useful and authorized; incorporate feedback without a reviewer loop.
+Ask when ambiguity, a design/scope change, missing authority, or resource limits
+require a decision. A new attempt does not reset budgets or permissions.
+
+An explicitly authorized older-solution comparison belongs to the orchestrator.
+The orchestrator can turn accepted ideas into revised chapters and graders and
+request a new execution within the human's authority. Do not copy the old solution
+or silently blend its code into your independent result.
 
 ## Preserve continuity and finish
 
-Before context is lost, retain the current chapter, accepted work, reasons,
-verification limits, live work and next authorized step. Resume the same run;
-a handoff does not justify restarting or repeating unchanged checks.
+Before context is lost, preserve the current chapter, working solution, reasons,
+actual checks, evidence limits, live work, and next step. Resume the same execution;
+a handoff is not permission to restart or repeat unchanged work.
 
-At the end of the assigned scope, test the integrated result and its intended use.
-Return the implementation, corrections earned by execution, and a concise account
-of actual results and unresolved limits, including human-only checks. Keep useful
-lessons in the specification, not only private notes. Stop at the agreed boundary.
-Installation, publication and replacement of a running application require separate
-authority; successful execution does not grant it.
+At the assigned boundary, return the implementation, grader results, corrections
+and clarifications, and unresolved limits, including human-only checks. Installation,
+publication, and replacing a running system require separate authority. Successful
+execution is not permission to publish or deploy.
 
-## Crossover: make the result usable and preserve every fix
+## Crossover
 
-Completing the book produces a candidate, not a guarantee of usability. The human
-tries the resulting system and may find issues that need fixing before adopting it.
-Work with the human on those fixes within the granted authority.
+The human tries the result and may identify changes needed for adoption. Work on
+those changes within the granted scope. Every crossover fix must appear in prose:
+what failed, why or what remains uncertain, what changed and why, and what was
+actually checked. Record it while working, not as invented history afterward.
 
-**Every fix made during crossover MUST be written down as prose in the crossover
-chapter.** Explain what the human encountered, why it happened or what remains
-uncertain, what changed and why, and how the correction was checked. A commit,
-patch, private note or passing test alone does not satisfy this obligation.
-Create the crossover chapter if the specification does not yet have one; write
-from actual findings, not predicted problems.
-
-Keep this record current as fixes are made, not as a reconstruction from memory
-at the end. It supplies the next execution's teaching corrections. Before that run,
-fold the lessons into their original construction chapters so the next agent can
-avoid the same mistakes. Do not leave the next builder to reverse-engineer a patch
-list. Human adoption and any installation or deployment remain separate decisions.
+Before another book execution, incorporate those lessons into the appropriate
+construction chapters, exercises, and graders. Preserve a useful experience record,
+but do not leave the next builder to reverse-engineer a patch list. Human acceptance
+and installation remain separate decisions. During orchestrated execution, you
+remain the implementation editor; the orchestrator does not patch your solution.

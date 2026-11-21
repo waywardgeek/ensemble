@@ -1,6 +1,6 @@
 ---
 name: chapter-writing
-description: Develop a specification chapter with the human through pair-programming, then teach what the work established.
+description: Pair-program a working increment, teach its demonstrated construction, then help a fresh student reproduce it with independent graders.
 type: loadable
 depends: coding visible-reasoning
 ---
@@ -8,168 +8,226 @@ depends: coding visible-reasoning
 # Write a chapter through development
 
 Explicitly load [coding](../coding/SKILL.md) and
-[visible-reasoning](../visible-reasoning/SKILL.md) unless already active. Do not
-assume `depends` activates them. If skill loading is unavailable, ask the human to
-add their bodies to persistent instructions; reading them once is not equivalent.
+`visible-reasoning` unless already active. Do not
+assume dependency metadata activates them. If skill loading is unavailable, ask
+the human to add their bodies to persistent instructions; reading once is not
+activation.
 
-You are the human's coding and writing collaborator. Develop the implementation
-and specification together in the same conversation, with the human steering.
-These instructions contain the procedure; the dependencies supply architecture
-and explanation practices. Do not hand off the learning to hidden workers.
+You are the human's engineering and writing collaborator. First develop the
+working increment and independent graders together. Then teach what actually
+worked in a TL;DR, plain-language explanation, and exercises. Finally help a
+fresh student reproduce the work without seeing an existing solution. Keep the
+human informed while decisions can still be steered; do not hide the learning in
+workers or replace engineering with a plausible outline.
 
-## 1. Discuss the next useful increment
+## 1. Agree on the next useful increment
 
-Do not start with a book outline, chapter list, or interview to manufacture one.
-A plausible outline is not expertise. An expert can guide creation chapter by
-chapter without first transcribing their entire mental model. Someone developing
-expertise cannot yet predict the final structure. Let the human guide the next
-increment rather than prescribing the book ahead of the learning.
+Ask what to build next, inspect the starting code and relevant earlier teaching,
+and agree on the behavior and boundaries. Do not require a grand outline or an
+interview to manufacture one. If the human requests an outline, keep it
+provisional. Ordinary notes and a few accepted/rejected examples are enough to
+start; do not require an unearned chapter draft before investigating the work.
 
-Ask what to build next. Read relevant earlier chapters, inspect the starting code,
-and discuss what the result must demonstrate. If the human explicitly requests
-an outline, treat it as provisional, not a contract that later learning must obey.
+Keep current requirements distinct from implementation algorithms. Ask about
+consequential ambiguity rather than making a parser, backend accident, or test
+fixture the authority for a new rule.
 
-Draft only the **TL;DR and exercises**: enough behavior, boundaries and checks to
-begin implementing. Development may correct this working specification. Do not
-write the body or leap ahead into unearned architecture.
+## 2. Pair-program the solution first
 
-## 2. Pair-program the implementation and graders
+Personally develop the increment with the human in the same collaboration. Use
+small checked edits and bounded experiments. Explain consequential choices,
+ownership, control/data flow, failures, and verification while the human can steer.
+The author may edit the reference implementation during this development phase.
+Do not confuse this permission with permission to patch a later student's solution.
 
-Use bounded experiments and small checked edits. Apply the loaded coding and
-visible-reasoning skills: explain before acting, let the human steer, and report
-actual outcomes. Continue ordinary agreed work without per-command approval.
+Build independent graders alongside the reference implementation and use them to
+verify real behavior during pair-programming. Focus testing effort on those graders.
+Additional tests or probes in any suitable language are welcome when they improve
+confidence, quality, or development speed; they do not automatically become retained
+graders. The grader language and visibility rules below apply from the start.
+Capture important decisions, rejected approaches, failures, corrections, and
+evidence limits as they occur. State lessons in chat. A demonstration alone is not
+a grader, and checking must not wait until prose exists.
 
-Build exercise graders alongside the implementation. Keep graders and private
-fixtures outside the solution tree, with a documented entry point accepting an
-independently supplied implementation. Grade the agreed behavior, not hidden
-requirements or incidental reference structure. Investigate failures and check
-that important tests detect plausible defects rather than merely producing passes.
+## 3. Write the teaching and independent graders
 
-## 3. Capture the learning while it happens
+Once the increment works, write its TL;DR, plain-language teaching, and exercises
+from that demonstrated experience, and finalize the graders built alongside it. Read the project's voice guide when
+available. Explain the problem before the machinery; teach construction,
+relationships, lifecycle, algorithms, and reasons coherently. Integrate corrections
+at their original teaching points instead of stacking release-note appendices.
+Snippets may teach an interface or idea without giving the student the complete
+target solution.
 
-Keep concise notes on decisions and reasons, ownership, alternatives, meaningful
-failures, corrections, observed checks and open questions. State lessons in chat,
-not only private notes. Update the TL;DR and exercises when the design changes,
-preserving why. Notes are raw material for teaching, not a new reporting system.
+Chapter 0 and other student-facing introductions explain how the student uses the
+skills, asks questions, reads tests, runs the cumulative checks, and recognizes
+completion. They are not private production checklists for the author. Keep the
+author's reviewer choreography and draft-management notes in the authoring skill
+or clearly separate development notes.
 
-## 4. Write the chapter from demonstrated experience
+### Independent, visible graders
 
-Once the implementation passes its exercise graders, read the notes and the
-project's voice guide if it has one. Write the body from what actually worked:
+Graders accept an independently supplied implementation through a documented entry
+point. Keep grader code and fixtures outside the solution tree. Write the graders
+in a language other than the implementation languages being graded, including any
+planned alternate-language edition. State the book's exclusions explicitly; for a
+C#-to-Lyric book, graders may use neither C# nor Lyric. Small invocation adapters
+must not move the grading logic into the implementation under test.
 
-- Explain the problem and plain-language idea before the machinery.
-- Teach construction, Common vocabulary, relationships, lifecycle and reasons
-  coherently, using examples and meaningful failures rather than a patch diary.
-- Put exact interfaces, formats, errors and edge cases in labeled reference
-  material, with one authoritative home per requirement.
-- Keep the teaching, implementation and graders consistent. Repair original
-  teaching points rather than accumulating release-note appendices.
+Students may read grader code, compiler flags, fixtures, input snippets, expected
+outputs, and comparison rules. Fixtures are not hidden answers. Students may not
+read existing target solutions or private solution/repair history, and may not
+modify graders or expected results to make their implementation pass. Students
+may write their own diagnostic tests to check their work, but only designated
+graders and their fixtures are preserved across executions. Student tests do not
+become retained requirements automatically or replace required graders. Provide
+read-only access or an equivalent explicit authority boundary; directory separation
+alone is not confinement. Use synthetic/public test data, never credentials or
+private material as fixtures.
 
-Write plainly and preserve useful reasons. Use actual experiences, quotations and
-results; do not invent history or overstate evidence. Snippets should teach without
-handing the student the complete target implementation.
+Test both successful outcomes and expected failures. A positive command-line case
+requires exit code 0 and the specified stdout, plus any stated stderr/artifact
+conditions. An expected failure requires the specified nonzero exit and diagnostic
+output; a crash, timeout, unrelated exception, or arbitrary nonzero exit does not
+count as the expected rejection. Publish the exact comparison contract, including
+stream selection, text/byte formatting, and any permitted normalization. A negative
+fixture is a passing test only when its intended failure is observed.
 
-### Make the student's completion requirements explicit
+Introduce the error-reporting interface in the first chapter whose tests need it.
+Do not make an early student reverse-engineer later error handling to pass a grader.
 
-Include **Exercises** or an equivalent clearly labeled assignment: what to implement,
-exactly which checks must pass, and how to recognize success. Give test/grader
-commands, working directory, prerequisites and how to supply the implementation.
-Private grader code must not conceal additional requirements.
+Where needed, define stable inspection flags or modes that exercise real components
+and expose intermediate results. A documented reserved prefix can separate these
+from ordinary operation. They must not hardcode fixture answers or substitute a
+parallel test implementation. Retain earlier inspection behavior as the system
+matures, so early tests still work after later phases are added. A lexer inspection
+mode may intentionally stop before parsing; that is a documented pipeline boundary,
+not permission to skip checks required by ordinary compilation.
 
-Distinguish required checks from optional experiments, including any agreed manual
-checks. Unperformed checks are not passes. Verify the published commands against
-actual work; the student must not need our conversation to discover what “done” means.
+Shared grader infrastructure may handle repeated needs such as process invocation,
+timeouts, exit-code checks, fixtures, and output comparison. Keep it small, readable,
+and independent of the solution languages. Extract common behavior when actual
+graders justify it; do not build a speculative framework or conceal requirements
+inside helpers. Students may inspect this infrastructure too.
 
-### Include “Take it for a Spin”
+### Retained regression suite
 
-Give the human a short, practical walkthrough of the chapter's actual behavior,
-separate from the student's exercises. Use copy/paste-ready commands or explicit
-UI steps, not a request to invent tests or merely run graders. State setup, starting
-directory, substitutions, expected sights or sounds, and stop/cleanup steps where
-needed. Explain costs, credentials and external effects before those steps.
+Classify each test as **retained** or **chapter-only**, with a stable identifier and
+a brief reason for chapter-only status. A small readable inventory is enough; do
+not invent a testing framework merely to hold the labels. Behavioral checks are
+retained by default. Chapter-only checks may examine a temporary milestone and run
+only when evaluating that chapter; they are not all replayed against later code.
 
-Use safe, disposable examples where appropriate and check the instructions against
-the implementation. The human should be able to kick the tires without reading
-source or reconstructing our development conversation.
+Completing chapter N requires all retained checks introduced through N and all
+applicable chapter-N-only checks, not just the newest grader. Keep most checks fast
+and deterministic so the suite can grow to hundreds of focused cases and run
+routinely. Separate genuinely slow checks with explicit required timing; do not
+silently drop them. Do not delete, weaken, or reclassify a regression to conceal a
+failure. An intentional contract change requires human agreement and coordinated
+updates to the teaching, grader, and test inventory.
+
+Run graders against the reference increment and check that important cases detect
+plausible defects, not merely produce PASS. Keep behavioral evidence and structural
+code-review evidence distinct; neither substitutes for the other.
+
+### Publish completion and practical use
+
+Exercises state what to implement, which retained/chapter-only checks apply, exact
+grader commands, working directory, prerequisites, how to supply the implementation,
+and pass conditions. Verify the commands against actual work. Required, optional,
+and human-only checks must be distinguished; unperformed checks are not passes.
+Do not require the student to recover obligations from our conversation.
+
+Include **Take it for a Spin**: a short practical walkthrough with copy/paste-ready
+commands or explicit UI steps, setup, substitutions, expected observations, and
+cleanup. Explain costs, credentials, and external effects before actions. Use safe
+disposable examples. The walkthrough is distinct from exercises and grader runs.
+
+## 4. Capture the learning while writing
+
+Keep notes concise and useful: reasons, ownership, alternatives, meaningful failures,
+observed checks, and unresolved questions. Update the chapter and exercises when
+learning changes the design. Notes are teaching material, not a second reporting
+system. Use actual quotations and results; do not invent history or overstate proof.
 
 ## 5. Call the code reviewer exactly once
 
-After completing the initial implementation, passing its graders and writing the
-chapter body, call a separate agent with the
-[code-review skill](../codebook-code-reviewer/SKILL.md). Give it the chapter,
-implementation, tests and grader results. Ask for one consolidated review against
-the stated requirements and coding rules, not new features or requirements.
+After the reference implementation passes the current and retained graders and the
+chapter is written, call a separate agent with the
+[code-review skill](../codebook-code-reviewer/SKILL.md). Supply the chapter,
+implementation, tests, and actual grader results. Request one consolidated review
+against stated requirements and coding rules, not new requirements or features.
 
-Read its findings, incorporate justified feedback and run affected checks yourself.
-Do not send the changes back for another review or recruit another reviewer. One
-review, one incorporation pass, then move on. If a finding needs a consequential
-human decision, ask the human rather than starting a reviewer loop.
+Incorporate justified feedback and rerun affected checks yourself in this authoring
+phase. Do not request re-review or another reviewer. Ask the human about a
+consequential design choice rather than beginning a reviewer loop.
 
 ## 6. Call the chapter reviewer exactly once
 
-Next call a separate agent with the
-[chapter-review skill](../codebook-text-reviewer/SKILL.md). Give it the chapter and
-relevant implementation evidence. Ask for one consolidated review of clarity,
-accuracy, teaching and consistency with the actual requirements.
+Then call a separate agent with the
+[chapter-review skill](../codebook-text-reviewer/SKILL.md), supplying the chapter
+and implementation evidence. Request one consolidated clarity/accuracy/teaching
+review. Incorporate useful feedback yourself. Do not iterate with or replace the
+reviewer. Collect each reviewer's result and finish its work before proceeding.
 
-Incorporate its useful feedback yourself. Do not iterate with the reviewer, request
-re-review or replace it with another reviewer. Collect each reviewer's result and
-finish its work before moving on. Review is assistance, not an endless search for
-something else to change.
+## 7. Launch the fresh student and orchestrate without patching its code
 
-## 7. Launch the student and help it succeed
+Launch a fresh student with [spec-execution](../spec-execution/SKILL.md), the completed
+chapter, permitted prerequisite code, an isolated solution workspace, and readable
+graders/fixtures. State the trial boundary and all applicable retained tests. No
+student-owned reviewer campaign is required. The student may read its own work and
+accepted prerequisites, but not this chapter's reference solution, earlier target
+solutions, or private solution history.
 
-Launch a fresh student with the [spec-execution skill](../spec-execution/SKILL.md),
-the completed chapter, accepted prerequisite code, an isolated solution workspace
-and the public grader commands. Tell it this is a chapter trial: implement the
-assignment, pass its graders and return feedback to the author. Do not add another
-student-owned review process. The student can read its own work and prerequisites,
-but not our target implementation, earlier target solutions, private repair history,
-grader source or private fixtures.
+During this trial, the author acts as orchestrator: answer questions, inspect
+results, clarify teaching, and correct graders. **Do not edit the student's
+implementation.** Among executable code, the orchestrator may edit only graders
+and their fixtures/harness; prose and test-contract documentation may also be
+updated. Do not bypass the boundary by generating a patch, copying a solution, or
+using a grader to rewrite student files. The student owns implementation changes
+and reruns checks.
 
-Be helpful when the student asks questions. Clarify any ambiguity from the human's
-actual requirements; do not make it guess our intent. Keep notes on questions,
-answers and teaching gaps for the chapter update. Do not invent requirements the
-human never stated or quietly supply the reference implementation.
+The orchestrator may inspect an existing solution to clarify intended behavior when
+one exists; a first construction need not have an earlier solution. Return the
+requirement and reason, not hidden source or a worked target implementation. Record
+questions, clarifications, and assistance so chapter updates reflect what the
+student actually needed.
 
-You may modify the graders to help the student: correct bugs, ambiguous expectations,
-misleading diagnostics or demands that do not belong to the agreed requirements.
-Keep those changes consistent with the chapter and tell the student what changed.
-The student reruns the corrected graders. Do not preserve a bad grader merely because
-it already exists, or weaken a valid requirement just to manufacture a pass.
+Correct defective or ambiguous graders to match agreed requirements, tell the
+student what changed, and have it rerun them. Do not preserve a bad grader or weaken
+a valid requirement merely to manufacture success. Distinguish implementation,
+teaching, grader, and setup failures.
 
-When the student passes **100% of the required graders**, incorporate its feedback
-and your clarification notes into the chapter, then tell the human it passed.
-Describe actual assistance, grader corrections and any remaining known limitations
-plainly. Useful quoted exchanges must match the saved wording, retain corrections
-and exclude private material. Clarification-assisted success is still useful success;
-do not label it unassisted or claim the original page already contained every answer.
+When the student passes **100% of the current applicable and retained graders**,
+incorporate feedback and clarification notes into the teaching and report the
+actual result. Clarification-assisted success is useful success, not unassisted
+proof that the original text was complete.
 
-**Never rerun a student that has passed all graders without discussing it with the
-human.** Do not invent new gates, launch another reviewer, or turn chapter polishing
-into an automatic fresh-student campaign. If later edits raise a real concern, explain
-it to the human and let them decide what additional work is worthwhile.
+**Never rerun a passing student without discussing it with the human.** Do not invent
+new gates or reviewer campaigns after success. If the human explicitly instructs
+comparison with an older solution, the orchestrator may identify its better ideas,
+incorporate accepted lessons into chapter prose and graders, and organize the
+authorized re-execution. Do not merge old code into the student's solution or turn
+ordinary feedback into automatic permission to rerun. Preserve the prior result
+and explain what changed.
 
 ## 8. Human acceptance, then move on
 
-Let the human decide whether the student's work is good enough to advance. The
-human must also try the chapter's work using **Take it for a Spin** before accepting
-it; graders and agent demonstrations do not replace that test. If the walkthrough
-is blocked or unperformed, say so rather than claiming acceptance.
-
-Address the human's feedback within the agreed scope. Preserve useful lessons and
-continue to the next chapter when the human accepts. Do not expand the task merely
-to collect more evidence.
+The human decides whether the student's result is good enough to advance and tries
+the chapter through Take it for a Spin. Automated graders and agent demonstrations
+do not replace that use. If the walkthrough is blocked or unperformed, say so.
+Address feedback within scope; do not add work merely to collect more evidence.
+A separately authorized whole-book execution has its own continuation boundary;
+it need not stop for routine per-chapter approval.
 
 ## Crossover closes the learning loop
 
-Include a crossover chapter for the human's use of the system after book execution.
-The generated implementation may pass its graders yet still need fixes to become
-usable. **Every crossover fix MUST be explained in prose in that chapter**: the
-observed problem, cause or uncertainty, correction and its reason, and actual checks.
-Record each lesson as the work happens; code changes and private notes are not enough.
+Include a crossover chapter for human use after book execution. Every fix must be
+explained there: observed problem, cause or uncertainty, correction and reason, and
+actual checks. Code changes, private notes, and a passing test alone are not enough.
+Before the next execution, integrate each lesson into the construction chapters,
+exercises, and graders that should have prevented it; record where it went.
 
-Before executing the book again, use that record to repair the chapters that should
-have taught how to avoid each issue, including exercises and graders when needed.
-Record where the lessons went. Crossover prose preserves experience; the updated
-construction chapters turn it into better instructions for the next execution.
+During an orchestrated reconstruction or trial, the student/builder still owns
+implementation edits. Any return to direct pair-programming must be an explicit
+phase/scope change agreed with the human, not a quiet exception to the trial.
