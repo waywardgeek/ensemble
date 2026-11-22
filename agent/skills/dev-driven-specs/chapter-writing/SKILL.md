@@ -220,6 +220,26 @@ Address feedback within scope; do not add work merely to collect more evidence.
 A separately authorized whole-book execution has its own continuation boundary;
 it need not stop for routine per-chapter approval.
 
+### Commit the completed chapter before starting the next
+
+At the completed chapter boundary, create a scoped Git commit of the reference
+implementation, teaching, public graders/fixtures, and relevant verification
+records before editing the next chapter. Do not let completed chapters accumulate
+only in an uncommitted working tree. This is part of chapter completion, not an
+optional publication step. Record the commit ID and actual verification limits;
+if human walkthrough acceptance is pending but advancement is authorized, say so
+in the record rather than claiming that acceptance occurred.
+
+Inspect the working tree and staged diff first. Preserve unrelated work, exclude
+credentials, private agent state, caches and build products, and stage explicit
+paths or reviewed hunks rather than indiscriminately adding everything. A commit
+must describe its real scope; do not label unfinished next-chapter changes as a
+completed earlier chapter. If work is already interleaved and no verified earlier
+snapshot exists, ask the human how to package it rather than silently rebuilding
+history or replacing the reference with a student's reconstruction. Verify the
+commit and remaining working-tree state. Committing does not authorize pushing,
+publication, installation or restart; explicit restrictions still take priority.
+
 ## Crossover closes the learning loop
 
 Include a crossover chapter for human use after book execution. Every fix must be
