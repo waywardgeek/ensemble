@@ -94,6 +94,8 @@ internal static class ResponsesTests
                 && wire["include"]![0]!.GetValue<string>() == "reasoning.encrypted_content", "stateless replay support");
             Check(wire["stream"]!.GetValue<bool>() && wire["stream_options"] is null, "Responses streaming shape");
             Check(wire["tools"]![0]!["type"]!.GetValue<string>() == "function", "flat API functions");
+            Check(wire["tools"]![0]!["strict"]?.GetValue<bool>() == false,
+                "Responses must explicitly preserve optional arguments with strict:false");
             Check(json.Contains("9007199254740993") && json.Contains("function_call_output") && json.Contains("opaque-replay"), "exact parts and replay");
             var old = new Agent(app, new Configuration(Vendor.OpenAI, "gpt-4o-mini", "http://127.0.0.1"));
             Check(!old.Engine().Render(context).ToJsonString().Contains("opaque-replay"), "Responses opaque crossed surface");
@@ -101,6 +103,21 @@ internal static class ResponsesTests
             _ = new Tool(plan, "effect", "A tool", J("{\"type\":\"object\"}"), (job, args, token) => Task.FromResult("ok"));
             var planWire = plan.Engine().Render(context);
             Check(planWire["tools"]![0]!["type"]!.GetValue<string>() == "namespace", "plan namespace");
+            Check(planWire["tools"]![0]!["tools"]![0]!["strict"]?.GetValue<bool>() == false,
+                "plan namespace must preserve non-strict function declaration");
+            var codex = new Agent(app, new Configuration(Vendor.OpenAI, "gpt-6-astra",
+                CodexCredentials.ServiceBase, surface: Surface.Responses, billing: BillingMode.Codex));
+            _ = new Tool(codex, "optional_probe", "Optional argument probe",
+                J("{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\"},\"optional_count\":{\"type\":\"integer\"}},\"required\":[\"label\"],\"additionalProperties\":false}"),
+                (job, args, token) => Task.FromResult("ok"));
+            var codexTool = codex.Engine().Render(new Context())["tools"]![0]!["tools"]![0]!;
+            Check(codexTool["strict"]?.GetValue<bool>() == false,
+                "Codex namespace must explicitly opt out of strict normalization");
+            var parameters = codexTool["parameters"]!;
+            Check(parameters["required"]!.ToJsonString() == "[\"label\"]"
+                && parameters["properties"]!["optional_count"] is not null
+                && parameters["properties"]!["max_output_bytes"] is not null,
+                "Codex must preserve required label and optional body/observation arguments");
             Check(planWire["input"]![2]!["namespace"]!.GetValue<string>() == "ensemble", "plan call namespace");
             string saved = plan.Engine().SavedConfiguration(new Context()).GetRawText();
             Check(!saved.Contains("local-account") && !saved.Contains("dummy-api-key") && saved.Contains("ChatGptPlan"), "saved config is credential-free");

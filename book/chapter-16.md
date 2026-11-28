@@ -78,6 +78,11 @@ are separate from the following ownership and safety contracts.
 - Project tools, instructions and results from the existing vocabulary. Preserve
   exact call identity and compatible opaque reasoning; request encrypted reasoning
   for stateless replay. Unsupported media must refuse, not vanish.
+- Set `strict: false` explicitly on every Responses function declaration, before
+  any plan namespace wrapping. Omission can cause provider normalization to make
+  optional arguments mandatory. Preserve the original schema and required list;
+  Ensemble still validates arguments before effects. Test both flat functions and
+  namespaced plan/Codex functions, including optional observation controls.
 - Parse JSON and SSE. Require `response.completed`; failed/incomplete terminal
   events, unfinished fallback items and EOF without success cannot run tools.
   A nonempty terminal output wins. An empty one uses only completed streamed items.

@@ -35,7 +35,7 @@ internal static partial class MeterTests
                 string file = Path.Combine(home, kind + ".md");
                 File.WriteAllText(file, source, new UTF8Encoding(false));
                 JsonElement read = await FictionReadArguments(home, kind + ".md");
-                Check(read.GetProperty("max_bytes").GetInt32() > 32768, "Fixture did not exceed default read cap");
+                Check(!read.TryGetProperty("max_bytes", out _) && read.GetProperty("max_output_bytes").GetInt32() > 16384, "Fixture must use one larger report budget");
                 var child = await parent.CreateChildAsync(kind, cancellation: CancellationToken.None);
                 var turn = child.SubmitAsync([new TextPart("Read the complete assigned text once.")]);
                 var first = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10));

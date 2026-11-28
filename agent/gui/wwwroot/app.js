@@ -651,7 +651,9 @@ function render(card) {
     const artifact = ["tool_call", "tool_result", "blob"].includes(card.kind);
     const pane = artifact ? toolTranscript : transcript;
     const savedScrollTop = pane.scrollTop;
-    const reading = pane.contains(document.activeElement) || [...cards.values()].some(
+    // Chat focus is not scrollback intent: touching the transcript at the bottom
+    // must still follow output. Keep tool-control focus and text selection stable.
+    const reading = (artifact && pane.contains(document.activeElement)) || [...cards.values()].some(
         item => pane.contains(item.node) && cardHasSelection(item));
     const nearBottom = !reading && pane.scrollHeight - pane.scrollTop - pane.clientHeight < 90;
     const container = card.kind === "tool_result" ? jobSessions?.container(card) || pane : pane;

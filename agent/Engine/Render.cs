@@ -57,6 +57,9 @@ public sealed partial class Engine
                 {
                     declaration = declaration["function"]!.DeepClone().AsObject();
                     declaration["type"] = "function";
+                    // Responses may normalize omitted strict into required optional fields.
+                    // Preserve our schema; Ensemble still validates arguments before effects.
+                    declaration["strict"] = false;
                 }
                 if (deferred && !eager.Contains(tool.Name()))
                 {

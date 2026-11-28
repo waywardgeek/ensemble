@@ -71,7 +71,7 @@ class Peer:
             assert read, "Missing full-read instruction"
             arguments = json.loads(read.group(1))
             source = Path(arguments["path"]).read_bytes()
-            assert arguments["max_bytes"] >= len(source)
+            assert "max_bytes" not in arguments
             assert arguments["start_line"] == 1 and arguments["end_line"] == 0
             assert arguments["max_output_bytes"] > len(source)
             matching_chapters = [number for number, path in self.chapter_outputs.items()
@@ -154,7 +154,7 @@ class CreativePeer(Peer):
                     r"^Read the complete input \(\d+ source bytes\): (.+)$", task, re.M)]
                 for path in (self.chapter_outputs[1], self.carryovers[1]):
                     matches = [r for r in reads if Path(r["path"]) == path]
-                    assert matches and matches[0]["max_bytes"] >= path.stat().st_size, "Editor omitted repaired text"
+                    assert matches and matches[0]["max_output_bytes"] >= path.stat().st_size, "Editor omitted repaired text"
                 self.reviewed_repairs += 1
         if name == "spawn_sub_agent" and response["content"][0]["text"].startswith("{"):
             return result(json.dumps({"agent_id": child, "task_admitted": True}) + "\n" +

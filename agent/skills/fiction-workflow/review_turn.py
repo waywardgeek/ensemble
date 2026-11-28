@@ -51,7 +51,7 @@ def source_info(store, name, source_limit, result_limit):
         raise StateError("Complete numbered review exceeds the configured result byte limit")
     return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
             "read": {"path": str(path), "start_line": 1, "end_line": 0,
-                     "max_bytes": len(data), "max_output_bytes": result_bytes}}
+                     "max_output_bytes": result_bytes}}
 
 
 async def advance_review(connection, store, *, phase, review_round, chapter,

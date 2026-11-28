@@ -68,7 +68,7 @@ public sealed partial class Job
     }
 
     internal partial void Start(Tool? tool, ToolCallPart sanitized, Exception? admissionError,
-        McpClient? automaticClient)
+        McpClient? automaticClient, JobLimits? limits)
     {
         lock (gate)
         {
@@ -76,6 +76,7 @@ public sealed partial class Job
             {
                 throw new InvalidOperationException("Job already started or destroyed");
             }
+            InitialReportBytes = (limits ?? new JobLimits()).MaxBytes;
             commandJob = tool?.Name() == "run_command";
             worker = Task.Run(async () =>
             {
@@ -383,24 +384,28 @@ public sealed partial class Job
                             info, completed.ToolReferences, completed.WorkProduct, completed.DirectoryListing, completed.FileEvidence, completed.SearchEvidence);
                     }
                 }
-                bool truncated = fresh.Length > maxBytes;
+                // Presentation is command-only; patterns and cursor offsets stay
+                // raw. Filter before clipping so ANSI does not spend the budget.
+                byte[] report = commandJob ? PlainCommandReport(fresh) : fresh;
+                text = Encoding.UTF8.GetString(report);
+                bool truncated = report.Length > maxBytes;
                 if (truncated)
                 {
                     // Keep the most useful ends; the full bytes stay on disk.
                     int head = maxBytes / 2;
                     int tail = maxBytes - head;
-                    while (head > 0 && head < fresh.Length && (fresh[head] & 0xc0) == 0x80)
+                    while (head > 0 && head < report.Length && (report[head] & 0xc0) == 0x80)
                     {
                         head--;
                     }
-                    int tailStart = fresh.Length - tail;
-                    while (tailStart < fresh.Length && (fresh[tailStart] & 0xc0) == 0x80)
+                    int tailStart = report.Length - tail;
+                    while (tailStart < report.Length && (report[tailStart] & 0xc0) == 0x80)
                     {
                         tailStart++;
                     }
-                    text = Encoding.UTF8.GetString(fresh.AsSpan(0, head))
+                    text = Encoding.UTF8.GetString(report.AsSpan(0, head))
                         + "\n[output truncated; full output on disk]\n"
-                        + Encoding.UTF8.GetString(fresh.AsSpan(tailStart));
+                        + Encoding.UTF8.GetString(report.AsSpan(tailStart));
                 }
                 DirectoryListing? listing = null;
                 FileEvidence? evidence = null;
@@ -456,6 +461,7 @@ public sealed partial class Job
                 }
                 // Start after the displayed prompt and submit one terminal line.
                 // Exact raw-byte input is deliberately not part of this chapter.
+                SkipCommandReportBytes();
                 cursor = bytes;
                 process.StandardInput.Write(text.EndsWith("\n", StringComparison.Ordinal) ? text : text + "\n");
                 process.StandardInput.Flush();

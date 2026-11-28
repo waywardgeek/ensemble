@@ -9,10 +9,28 @@ export function terminalRuns(bytes, rolledOut = false) {
     const decoder = new TextDecoder("utf-8");
     const text = decoder.decode(bytes.subarray(start), { stream: true });
     const runs = [];
-    let bold = false, foreground = null, background = null, buffer = "";
-    function flush() {
-        if (buffer) runs.push({ text: buffer, bold, foreground, background });
-        buffer = "";
+    let bold = false, foreground = null, background = null;
+    let line = [], column = 0;
+    function cell(text) { return { text, bold, foreground, background }; }
+    function put(text) {
+        while (line.length < column) line.push(cell(" "));
+        line[column++] = cell(text);
+    }
+    function flushLine(newline = false) {
+        if (newline) line.push(cell("\n"));
+        for (const item of line) {
+            const last = runs[runs.length - 1];
+            if (last && last.bold === item.bold && last.foreground === item.foreground && last.background === item.background)
+                last.text += item.text;
+            else runs.push({...item});
+        }
+        line = []; column = 0;
+    }
+    function erase(mode) {
+        if (mode === 0) line.length = Math.min(line.length, column);
+        else if (mode === 1) {
+            for (let n = 0; n <= column; n++) line[n] = cell(" ");
+        } else if (mode === 2) line = [];
     }
     function sgr(sequence) {
         const values = sequence === "" ? [0] : sequence.split(";").map(Number);
@@ -37,9 +55,9 @@ export function terminalRuns(bytes, rolledOut = false) {
         }
     }
     for (let i = 0; i < text.length;) {
-        const c = text[i++];
+        const c = String.fromCodePoint(text.codePointAt(i));
+        i += c.length;
         if (c === "\x1b") {
-            flush();
             const next = text[i++];
             if (next === "[") {
                 const begin = i;
@@ -48,6 +66,7 @@ export function terminalRuns(bytes, rolledOut = false) {
                     const command = text[i++];
                     const argumentsText = text.slice(begin, i - 1);
                     if (command === "m" && /^[0-9;]*$/.test(argumentsText)) sgr(argumentsText);
+                    else if (command === "K" && /^0*[012]?$/.test(argumentsText)) erase(Number(argumentsText || 0));
                 }
             } else if (next === "]" || next === "P" || next === "^" || next === "_") {
                 // OSC/DCS strings (including hyperlinks) remain inert and hidden.
@@ -57,10 +76,10 @@ export function terminalRuns(bytes, rolledOut = false) {
                 }
             }
         } else if (c === "\r") {
-            // Preserve progress output as log lines; do not emulate cursor edits.
-            if (text[i] !== "\n") buffer += "\n";
-        } else if (c === "\n" || c === "\t" || c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127) buffer += c;
+            column = 0;
+        } else if (c === "\n") flushLine(true);
+        else if (c === "\t" || c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127) put(c);
     }
-    flush();
+    flushLine();
     return runs;
 }

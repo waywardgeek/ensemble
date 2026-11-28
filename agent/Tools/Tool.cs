@@ -124,11 +124,10 @@ public sealed partial class Tool
                 break;
             case ToolKind.ReadFile:
                 name = "read_file";
-                description = "Read UTF-8 source with each line prefixed by its actual one-based line number and colon; optionally select an inclusive range.";
+                description = "Read UTF-8 source with actual one-based line numbers. max_output_bytes (default 16384) budgets source, numbering and continuation notice together. Returns complete consecutive lines; follow start_line in the notice, or raise the budget for an oversized line. Prefixes/notices are not file content.";
                 Field("path", "string", "File path.", true);
                 Field("start_line", "integer", "First line, default or zero means 1.");
                 Field("end_line", "integer", "Last line, default or zero means end of file.");
-                Field("max_bytes", "integer", "Source UTF-8 byte cap after line selection, before line-number prefixes; default or zero means 32768. Source truncation gives a safe continuation line, separately from report clipping. Prefixes/notices are not file content.");
                 break;
             case ToolKind.ListDirectory:
                 name = "list_directory";
@@ -359,7 +358,9 @@ public sealed partial class Tool
             var properties = parameters["properties"]!.AsObject();
             properties["ai_callback_delay"] = new JsonObject { ["type"] = "number", ["description"] = "Seconds before waking; default 3, zero immediate. Does not cancel." };
             properties["ai_callback_pattern"] = new JsonObject { ["type"] = "string", ["description"] = "Regex matching only fresh output." };
-            properties["max_output_bytes"] = new JsonObject { ["type"] = "integer", ["description"] = "Positive inline report cap; default 16384. Full output stays on disk." };
+            properties["max_output_bytes"] = new JsonObject { ["type"] = "integer", ["description"] = kind == ToolKind.ReadFile
+                ? "Positive read budget including line numbers and continuation notice; default 16384. Complete consecutive lines only. Omitted source remains in the original file."
+                : "Positive inline report cap; default 16384. Full output stays on disk." };
         }
         if (!Enum.IsDefined(policy)) throw new ArgumentOutOfRangeException(nameof(policy));
         if (policy == ToolSchemaPolicy.PatternLengthCompatibility)
@@ -533,7 +534,7 @@ public sealed partial class Tool
                 return InspectImage(call, cancellation);
             }
             if (kind == ToolKind.ListDirectory) return ListDirectory(call);
-            if (kind == ToolKind.ReadFile) return ReadFile(call);
+            if (kind == ToolKind.ReadFile) return ReadFile(call, job.InitialReportBytes);
             if (kind == ToolKind.WriteFile) return WriteFile(call);
             if (kind == ToolKind.EditFile) return EditFile(call);
             if (kind == ToolKind.SearchFiles) return SearchFiles(call);

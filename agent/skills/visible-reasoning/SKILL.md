@@ -26,6 +26,18 @@ and what you will do and why. Name relevant file paths and, once inspected,
 functions or types. If the location or interface is unknown, say what you will
 search for instead of guessing. “Starting the next slice” does not teach the code.
 
+One explanation may cover multiple tool calls submitted together in the same
+response, including parallel calls. Explain their shared purpose and any
+consequential differences; do not add a separate chat message for each call in
+that batch. After receiving tool results, give a fresh explanation before the
+next batch. An earlier response's explanation of the overall plan does not cover
+later batches, even when the next step was announced in advance. This also
+applies after loading a skill: explain the next action before calling its tools.
+For example, one explanation can cover three parallel directory listings; after
+those results arrive, explain which files you will read next and why.
+Keep this explanation useful rather than ceremonial: incorporate new evidence
+when it affects the next action, without repeating the entire plan.
+
 During the work, distinguish observations from hypotheses. Explain the options
 that matter, their tradeoffs, and the reason for the recommendation. State what
 remains uncertain and which bounded check could resolve it. Invite the human's

@@ -404,15 +404,22 @@ text anchors, without the number or separator. Line numbers help the model
 navigate and explain an edit; matching the original text makes the edit apply
 only where that text still exists.
 
-Apply `max_bytes` to the selected source's UTF-8 bytes before adding prefixes.
-Back up to a complete UTF-8 character when clipping. Prepend an unnumbered
-`[source truncated: ...]` notice with the source cap and captured/selected byte
-counts. If the captured prefix ends at a newline, give the following line as the
-continuation; otherwise tell the caller to reread the incomplete line with a larger
-`max_bytes`. Never skip a missing suffix by advancing past a partial line. State
-that `max_output_bytes` is a separate report cap, and recommend both line bounds
-for a bounded range. Putting the notice first helps preserve it when the report
-itself clips. Number prefixes and notices are additional presentation bytes.
+Use one positive `max_output_bytes` budget, default 16,384, for selected source,
+line-number prefixes and any continuation notice together. Return a contiguous
+prefix of complete lines that fits. Before accepting each line, reserve room for
+an unnumbered notice identifying the next unread `start_line` if more source
+remains. Do not return a head-and-tail preview or split a UTF-8 character or source
+line. If the first requested line cannot fit, return a notice naming that line and
+the larger budget required; if even the notice cannot fit, refuse the unusable
+budget. A complete selected range that fits needs no continuation notice.
+
+There is no separate `max_bytes` source allowance. In Chapter 4 the Job dispatcher
+resolves this same budget, including one-shot overrides, before starting the tool;
+the file reader uses that value to construct an already-fitting result. The shared
+report cap remains a safety boundary, not a second budget the caller must tune.
+Omitted source stays in the original file; the Job retains only the produced read
+result. Keep structured file evidence unnumbered and diagnostic-free, marking it
+incomplete when selected source was omitted.
 
 Report an empty file explicitly as zero lines. A start beyond EOF reports the
 requested start and actual file line count; a trailing newline does not create an
@@ -466,15 +473,16 @@ while a missing field or `null` is not one.
 | tool | required fields | optional fields and behavior |
 | --- | --- | --- |
 | `run_command` | `command` string | fresh blocking shell; report stdout, stderr and exit code separately; optional `cwd` string applies only to that call |
-| `read_file` | `path` string | `start_line`, `end_line` integers: one-based inclusive range; `max_bytes` integer caps selected source bytes before `N: ` line prefixes and reports truncation |
+| `read_file` | `path` string | `start_line`, `end_line` integers: one-based inclusive range; `max_output_bytes` positive integer budgets numbered complete lines and continuation together |
 | `edit_file` | `path`, `old_text`, `new_text` strings | exact unique nonempty anchor; refuse zero or multiple matches without writing (§3.5) |
 | `search_files` | `path`, `pattern` strings | `context_lines` integer, default 0; optional `exclude` glob array (see below); matching lines use `path:line:text`, context lines `path-line-text`; merge overlapping or adjacent windows and separate groups with `--` |
 | `write_file` | `path`, `content` strings | `overwrite` boolean permits replacement; `append` boolean preserves existing bytes and adds content without requiring overwrite |
 | `list_directory` | `path` string | list the immediate entries, rather than recursively filling the response |
 
 Document small usable defaults where the exercise leaves a choice. This solution treats omitted/zero start as line 1, omitted/zero end as EOF, and
-omitted/zero `max_bytes` as 32,768. It selects the line range before applying
-the output cap. The cap's value remains an implementation choice.
+omitted `max_output_bytes` as 16,384; zero is invalid. It selects the line range
+before budgeting the numbered presentation and continuation. Test exact fits,
+continuation without gaps, a single oversized line, and preserved CRLF/Unicode.
 Its search uses .NET regular expressions; its directory listing sorts names and
 marks directories with `/`. A write can create a path beneath a new directory.
 Keep these choices visible in the tool descriptions so the model can use them.

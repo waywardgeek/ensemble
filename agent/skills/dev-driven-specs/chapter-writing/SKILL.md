@@ -65,6 +65,69 @@ completion. They are not private production checklists for the author. Keep the
 author's reviewer choreography and draft-management notes in the authoring skill
 or clearly separate development notes.
 
+### Start with the shared vocabulary and mental map
+
+Data-structure diagrams and their class descriptions are the reader's shared
+vocabulary and mental map, not decoration. Before asking the reader to follow
+algorithms, show what the system remembers, how its objects relate, and who is
+responsible for their lifetimes. Use the actual demonstrated model, not a
+speculative architecture or a simplified ownership tree that hides relationships.
+
+For a chapter introducing classes or relationships, use this opening order:
+
+1. Chapter title.
+2. Class/data-structure diagram or related diagrams, immediately after the title.
+3. Adjacent brief descriptions of each new class: what it represents, why it
+   exists, and its ownership or value-like role. Explain changed existing classes
+   when their new relationships are the subject of the chapter.
+4. **Introduction**, when there is opening narrative or author experience. Keep
+   that prose distinct from the class guide; do not let it run directly into the
+   inventory. Do not invent an empty introduction where none is needed.
+5. **TL;DR**, followed by construction teaching, exercises and Take it for a Spin.
+
+A chapter with no new model vocabulary or relationships needs no artificial
+figure. Include previously introduced classes whenever they are endpoints of a
+new relationship. Keep related figures together; split a crowded model into
+readable views rather than shrinking labels until the printed diagram is useless.
+
+**Every model relationship must be drawn somewhere in the book, exactly once,
+preferably in the chapter where it is introduced.** Classes may recur across
+figures; relationships must not be repeated merely for context. Cover strong
+ownership, non-owning links, stored value relationships, semantic/invalidation
+dependencies and actual type inheritance, not just the convenient subset that
+forms a tree. Multiple parents must remain visible. Maintain a small relationship
+inventory or equivalent source-checked coverage mechanism so omissions and
+duplicates can be detected as the model grows. Account for both ends of a
+relationship, but do not draw a duplicate reverse arrow just to show a maintained
+back-reference; explain those reverse links in the guide or relationship companion.
+
+Teach the notation once up front, normally in Chapter 0, with a small worked
+example and an explanation of how to read it. A clearly identified fictional
+example can teach the notation without duplicating actual model relationships.
+Distinguish ownership strength from multiplicity: a heavier solid line can own
+one child or many; open and filled arrowheads distinguish one slot from many.
+An open head alone does not establish whether absence is permitted. Use thinner
+dashed lines for non-owning links and distinct notation for stored value data and
+invalidation dependencies. Keep heavy lines narrow enough that open arrowheads
+remain visibly hollow. Do not repeat the full legend at every chapter opening.
+Omit labels that merely repeat destination class names; retain labels that explain
+roles or distinguish parallel relationships.
+
+When actual derived types are introduced, add a separate type-hierarchy view
+where useful. Clearly distinguish “is a kind of” from “holds, depends on, or owns.”
+Inheritance notation must not reuse the notation for semantic dependencies. A
+tagged node with operation kinds is not a subclass hierarchy; do not invent derived
+types to fill a diagram. Explain value-like types without fabricating ownership
+or holder back-references for them.
+
+Verify diagrams against actual declarations and lifecycle operations; declaration
+types alone do not establish ownership or invalidation behavior. Inspect rendered
+figures at the intended reading/print size, including label legibility, hollow
+arrowheads, overlapping edges, and placement beside the class guide. If diagrams
+or chapter inserts are generated, change their source/generator and check that
+regeneration preserves the format and author prose. Source validation is not a
+substitute for looking at the rendered page.
+
 ### Independent, visible graders
 
 Graders accept an independently supplied implementation through a documented entry

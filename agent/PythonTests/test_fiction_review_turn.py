@@ -68,7 +68,7 @@ class ReviewTurnTests(unittest.IsolatedAsyncioTestCase):
             info = source_info(store, "chapter.md", 100, 10000)
             size = len((Path(directory) / "chapter.md").read_bytes())
             self.assertEqual(info["bytes"], size)
-            self.assertEqual(info["read"]["max_bytes"], size)
+            self.assertNotIn("max_bytes", info["read"])
             self.assertEqual(info["read"]["max_output_bytes"], size + 6 + 4096)
             self.assertEqual(info["read"]["start_line"], 1)
             self.assertEqual(info["read"]["end_line"], 0)

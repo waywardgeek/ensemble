@@ -7,12 +7,11 @@ namespace Ensemble;
 
 public sealed partial class Tool
 {
-    private ToolResultPart ReadFile(ToolCallPart call)
+    private ToolResultPart ReadFile(ToolCallPart call, int maximum)
     {
         var args = call.Args;
         var start = Integer(args, "start_line", 1);
         var end = Integer(args, "end_line", int.MaxValue);
-        var maximum = Integer(args, "max_bytes", 32768);
         if (start == 0)
         {
             start = 1;
@@ -20,14 +19,6 @@ public sealed partial class Tool
         if (end == 0)
         {
             end = int.MaxValue;
-        }
-        if (maximum == 0)
-        {
-            maximum = 32768;
-        }
-        if (maximum < 0)
-        {
-            throw new ArgumentException("max_bytes must be nonnegative.");
         }
         if (start < 1 || end < start)
         {
@@ -60,47 +51,61 @@ public sealed partial class Tool
             string notice = text.Length == 0
                 ? "[empty file; 0 lines]\n"
                 : $"[end of file: requested start_line={start}; file has {line - 1} lines]\n";
+            if (Encoding.UTF8.GetByteCount(notice) > maximum)
+                throw new ArgumentException("max_output_bytes too small for read_file notice; increase it.");
             return new ToolResultPart(call.CallID, [new TextPart(notice)],
                 fileEvidence: new FileEvidence(FileOperation.Read, String(args, "path"), start, 1,
                     FileExcerpt.Capture(string.Empty)));
         }
-        var bytes = Encoding.UTF8.GetBytes(result.ToString());
-        if (bytes.Length <= maximum)
+        string source = result.ToString();
+        string numbered = NumberReadLines(source, start);
+        if (Encoding.UTF8.GetByteCount(numbered) <= maximum)
         {
-            return new ToolResultPart(call.CallID, [new TextPart(NumberReadLines(result.ToString(), start))],
-                fileEvidence: new FileEvidence(FileOperation.Read, String(args, "path"), start, 1,
-                    FileExcerpt.Capture(result.ToString())));
+            return ReadResult(numbered, source);
         }
-        // Back up to a UTF-8 boundary: a byte cap must not manufacture a broken
-        // character. The report is separate from the capped file payload.
-        var boundary = maximum;
-        while (boundary > 0 && (bytes[boundary] & 0xc0) == 0x80)
+
+        // Keep complete consecutive lines. Reserve the actual next-line notice
+        // before accepting each line, so the outer Job cap never cuts the read.
+        var display = new StringBuilder();
+        int captured = 0;
+        int used = 0;
+        long nextLine = start;
+        while (captured < source.Length)
         {
-            boundary--;
-        }
-        var captured = Encoding.UTF8.GetString(bytes, 0, boundary);
-        var excerpt = FileExcerpt.Capture(captured);
-        // Only fully captured newlines advance the safe continuation line. A
-        // partial line must be reread: this tool has no start-column argument.
-        long resumeLine = start;
-        foreach (char character in captured)
-        {
-            if (character == '\n')
+            int newline = source.IndexOf('\n', captured);
+            int limit = newline < 0 ? source.Length : newline + 1;
+            string numberedLine = nextLine.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ": " + source[captured..limit];
+            int lineBytes = Encoding.UTF8.GetByteCount(numberedLine);
+            string notice = limit < source.Length ? Continuation(nextLine + 1) : "";
+            long required = (long)used + lineBytes + Encoding.UTF8.GetByteCount(notice);
+            if (required > maximum)
             {
-                resumeLine++;
+                string stop = captured == 0
+                    ? $"[read limited: line {nextLine} needs max_output_bytes >= {required}; no source returned]\n"
+                    : Continuation(nextLine);
+                display.Append(stop);
+                return ReadResult(display.ToString(), source[..captured]);
             }
+            display.Append(numberedLine);
+            used += lineBytes;
+            captured = limit;
+            nextLine++;
         }
-        string continuation = captured.EndsWith('\n')
-            ? $"Continue with start_line={resumeLine}."
-            : $"Reread with start_line={resumeLine} and a larger max_bytes; that line is incomplete.";
-        // Put the warning first so report clipping is less likely to hide it.
-        // Structured evidence below remains unnumbered, diagnostic-free source.
-        string sourceNotice = $"[source truncated: max_bytes={maximum}; captured {boundary} of {bytes.LongLength} selected UTF-8 bytes. "
-            + continuation
-            + " Set both start_line and end_line for a bounded range. This is separate from max_output_bytes report clipping.]\n";
-        return new ToolResultPart(call.CallID, [new TextPart(sourceNotice + NumberReadLines(captured, start))],
-            fileEvidence: new FileEvidence(FileOperation.Read, String(args, "path"), start, 1,
-                new FileExcerpt(excerpt.Text, bytes.LongLength)));
+        return ReadResult(display.ToString(), source);
+
+        static string Continuation(long next) => $"[read limited; continue with start_line={next}]\n";
+
+        ToolResultPart ReadResult(string presentation, string capturedSource)
+        {
+            if (Encoding.UTF8.GetByteCount(presentation) > maximum)
+                throw new ArgumentException("max_output_bytes too small for read_file notice; increase it.");
+            // Evidence contains only unnumbered source, never our diagnostics.
+            var excerpt = FileExcerpt.Capture(capturedSource);
+            return new ToolResultPart(call.CallID, [new TextPart(presentation)],
+                fileEvidence: new FileEvidence(FileOperation.Read, String(args, "path"), start, 1,
+                    new FileExcerpt(excerpt.Text, Encoding.UTF8.GetByteCount(source))));
+        }
     }
 
     // Number the model-facing presentation, not the captured source evidence.

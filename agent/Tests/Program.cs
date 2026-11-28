@@ -788,6 +788,26 @@ try
             return failures == 0 ? 0 : 1;
         }
     }
+    if (args is ["--report-contract-tests"] || args.Length == 0)
+    {
+        await AsyncCase("Report cap defaults and override precedence", () => ReportLimitsTests.Run(temp));
+        await AsyncCase("One explanation covers the finalized tool batch", ActorTests.ToolExplanationBatch);
+        if (args.Length != 0)
+        {
+            Console.WriteLine($"{passed} passed; {failures} failed");
+            return failures == 0 ? 0 : 1;
+        }
+    }
+
+    if (args is ["--terminal-report-tests"] || args.Length == 0)
+    {
+        await AsyncCase("Plain command reports preserve terminal artifacts", () => TerminalReportTests.Run(temp));
+        if (args.Length != 0)
+        {
+            Console.WriteLine($"{passed} passed; {failures} failed");
+            return failures == 0 ? 0 : 1;
+        }
+    }
     if (args is ["--process-files-tests"] || args.Length == 0)
     {
         await AsyncCase("Trusted grading preparation boundaries", SandboxProcessTests.GradingPreparation);

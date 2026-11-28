@@ -363,8 +363,8 @@ Left alone, that is a megabyte and a third in every request until the
 session ends.
 
 The rule has four parts. The full result text goes to `cr/io/<handle>`,
-always, for every tool. What enters the context is the same bytes if they fit
-under the cap, sixteen kibibytes by default, and otherwise a head, a line
+always, for every tool. For ordinary tools, what enters the context is the same
+bytes if they fit under the cap, sixteen kibibytes by default, and otherwise a head, a line
 saying how many bytes were omitted and the total size and the path, and a
 tail. The path is the recovery route rather than decoration: the model can
 read a range of it with the `read_file` it already has. And a report never
@@ -373,11 +373,56 @@ return what the model has not yet seen, and `ai_callback_pattern` is matched
 against unseen output only, so a prompt the model already saw does not wake
 it twice.
 
-The cap bounds returned payload bytes; the status and omission marker add their
-own text. Keep the complete bytes on disk. Chapter 3's explicit `read_file`
-range and `max_bytes` remain available, but its implicit read cap moves to the
-dispatch layer. Otherwise the tool would discard most of a large file before
-the job could retain it for recovery.
+Command reports have a presentation exception: retain terminal bytes for the GUI
+and recovery, but project a plain log for the model before applying the cap.
+Remove ANSI controls and control-string payloads while interpreting line edits:
+carriage return moves to the start of the current line, printable characters
+replace its contents, and CSI K erases to the end (mode 0/default), through the
+cursor from the start (mode 1), or the whole line (mode 2), without moving the
+cursor. Newline commits the line; the unfinished line is also shown at the end
+of an observation. Retain untouched suffixes unless explicitly erased. Collapse
+these edits within each fresh model observation, never rewriting an already
+published report. Raw output retains the full sequence for recovery.
+
+The GUI applies the same edits to styled characters in each bounded raw window,
+replacing the displayed snapshot rather than appending progress rows. Display
+unfinished lines immediately: a newline is not a prerequisite for visibility.
+A rolling window starts with unknown prior state. This is not a full screen
+emulator: cursor movement between lines and terminal display-column widths for
+tabs, combining marks and wide characters are not simulated. Replacement uses
+Unicode scalars so UTF-8 characters and surrogate pairs are not split by edits.
+
+The Job owns a small escape-parser state across observations, but the model's
+line buffer belongs to one observation. When `send_input` skips already-present
+bytes, consume their parser state without publishing them. Callback patterns and
+cursor offsets still refer to unseen raw output. Generic tool results, raw byte
+counts, and exit status are unchanged.
+
+Verify split sequences across waits and input, hidden hyperlink/control payloads,
+readable-byte clipping with intact UTF-8 boundaries, raw-file retention, and an
+unmodified ordinary-tool control case. Also verify shorter replacements, erase
+modes, Unicode replacements, and split erase controls. GUI snapshots must show
+unfinished progress, overwrite it before newline, and retain replacement colors.
+The retained native regression runs with
+`--terminal-report-tests`; it supplements, rather than replaces, the PTY lifecycle
+and external chapter checks.
+
+For ordinary reports, the cap bounds returned payload bytes; status and omission
+markers add their own text. Keep the complete produced output on disk. File reads
+are different: Chapter 3's `read_file` uses `max_output_bytes` as its sole budget,
+including line prefixes and a source-continuation notice. Freeze the resolved
+budget on the Job before starting its worker and pass it to the reader through
+the existing Job/Tool execution relationship. Do not reparse raw arguments or
+forget a pending one-shot limit. The reader returns complete consecutive lines
+that already fit; the generic head/tail clip must not hide a middle section of
+that read. Its retained output contains the same bounded read, not the omitted
+source. Continue from the original file using the notice's `start_line`.
+
+Verify default reads, exact fits, larger per-call budgets, one-shot precedence,
+numbering overhead, CRLF/Unicode, empty and beyond-EOF selections, unusable tiny
+budgets, and oversized individual lines. The removed `max_bytes` argument must
+refuse rather than silently create a second budget. `--report-contract-tests`
+retains these checks alongside the general report-limit and explanation tests.
 
 Do not let the model choose the truncation. It happens on the way in, at the
 dispatch site, before anything reaches the context window. A model asked to

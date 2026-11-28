@@ -62,11 +62,11 @@ internal static class FileEvidenceTests
             var appended = await Call("write_file", new { path, content = "!\nnext", append = true, ai_callback_delay = 3 });
             Check(appended.FileEvidence is { Operation: FileOperation.Append, StartLine: 2, StartColumn: 7 }, "append position incorrect");
             Check(JsonCodec.Text(appended.Parts).Contains("Lines 2–3"), "model lost written range");
-            var read = await Call("read_file", new { path, start_line = 2, max_bytes = 5, ai_callback_delay = 3, max_output_bytes = 1024 });
+            var read = await Call("read_file", new { path, start_line = 2, ai_callback_delay = 3, max_output_bytes = 1024 });
             Check(read.FileEvidence is { Operation: FileOperation.Read, StartLine: 2, StartColumn: 1 }
-                && read.FileEvidence.Content.Text == "😀t" && !read.FileEvidence.Content.Complete,
+                && read.FileEvidence.Content.Text == "😀tail!\nnext" && read.FileEvidence.Content.Complete,
                 "read cap/offset evidence incorrect");
-            Check(JsonCodec.Text(read.Parts).Contains("2: 😀t") && JsonCodec.Text(read.Parts).Contains("source truncated"),
+            Check(JsonCodec.Text(read.Parts) == "2: 😀tail!\n3: next",
                 "model receives numbered source while evidence remains unnumbered");
             var edited = await Call("edit_file", new { path, old_text = "tail!", new_text = "new\nvalue", ai_callback_delay = 3 });
             Check(edited.FileEvidence is { Operation: FileOperation.Edit, StartLine: 2, StartColumn: 3 }
@@ -75,8 +75,8 @@ internal static class FileEvidenceTests
             var failed = await Call("edit_file", new { path, old_text = "absent", new_text = "no", ai_callback_delay = 3 });
             Check(failed.IsError && failed.FileEvidence is null, "failed edit claimed operation evidence");
             File.WriteAllText(path, new string('z', 40000));
-            var capped = await Call("read_file", new { path, max_output_bytes = 64, ai_callback_delay = 3 });
-            Check(capped.Job!.Truncated && capped.FileEvidence!.Content.Text.Length == 32768
+            var capped = await Call("read_file", new { path, max_output_bytes = 128, ai_callback_delay = 3 });
+            Check(!capped.Job!.Truncated && capped.FileEvidence!.Content.Text.Length == 0
                 && !capped.FileEvidence.Content.Complete, "display evidence bypassed observation or display cap");
             var saved = agent.History().Events().Single(e => e.CallID == edited.CallID && e.Kind is EventKind.ToolReturned or EventKind.ToolObserved);
             Check(JsonCodec.ReadEvent(JsonCodec.WriteEvent(saved)).FileEvidence!.Removed!.Text == "tail!",

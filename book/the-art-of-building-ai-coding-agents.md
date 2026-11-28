@@ -3756,15 +3756,22 @@ text anchors, without the number or separator. Line numbers help the model
 navigate and explain an edit; matching the original text makes the edit apply
 only where that text still exists.
 
-Apply `max_bytes` to the selected source's UTF-8 bytes before adding prefixes.
-Back up to a complete UTF-8 character when clipping. Prepend an unnumbered
-`[source truncated: ...]` notice with the source cap and captured/selected byte
-counts. If the captured prefix ends at a newline, give the following line as the
-continuation; otherwise tell the caller to reread the incomplete line with a larger
-`max_bytes`. Never skip a missing suffix by advancing past a partial line. State
-that `max_output_bytes` is a separate report cap, and recommend both line bounds
-for a bounded range. Putting the notice first helps preserve it when the report
-itself clips. Number prefixes and notices are additional presentation bytes.
+Use one positive `max_output_bytes` budget, default 16,384, for selected source,
+line-number prefixes and any continuation notice together. Return a contiguous
+prefix of complete lines that fits. Before accepting each line, reserve room for
+an unnumbered notice identifying the next unread `start_line` if more source
+remains. Do not return a head-and-tail preview or split a UTF-8 character or source
+line. If the first requested line cannot fit, return a notice naming that line and
+the larger budget required; if even the notice cannot fit, refuse the unusable
+budget. A complete selected range that fits needs no continuation notice.
+
+There is no separate `max_bytes` source allowance. In Chapter 4 the Job dispatcher
+resolves this same budget, including one-shot overrides, before starting the tool;
+the file reader uses that value to construct an already-fitting result. The shared
+report cap remains a safety boundary, not a second budget the caller must tune.
+Omitted source stays in the original file; the Job retains only the produced read
+result. Keep structured file evidence unnumbered and diagnostic-free, marking it
+incomplete when selected source was omitted.
 
 Report an empty file explicitly as zero lines. A start beyond EOF reports the
 requested start and actual file line count; a trailing newline does not create an
@@ -3818,15 +3825,16 @@ while a missing field or `null` is not one.
 | tool | required fields | optional fields and behavior |
 | --- | --- | --- |
 | `run_command` | `command` string | fresh blocking shell; report stdout, stderr and exit code separately; optional `cwd` string applies only to that call |
-| `read_file` | `path` string | `start_line`, `end_line` integers: one-based inclusive range; `max_bytes` integer caps selected source bytes before `N: ` line prefixes and reports truncation |
+| `read_file` | `path` string | `start_line`, `end_line` integers: one-based inclusive range; `max_output_bytes` positive integer budgets numbered complete lines and continuation together |
 | `edit_file` | `path`, `old_text`, `new_text` strings | exact unique nonempty anchor; refuse zero or multiple matches without writing (§3.5) |
 | `search_files` | `path`, `pattern` strings | `context_lines` integer, default 0; optional `exclude` glob array (see below); matching lines use `path:line:text`, context lines `path-line-text`; merge overlapping or adjacent windows and separate groups with `--` |
 | `write_file` | `path`, `content` strings | `overwrite` boolean permits replacement; `append` boolean preserves existing bytes and adds content without requiring overwrite |
 | `list_directory` | `path` string | list the immediate entries, rather than recursively filling the response |
 
 Document small usable defaults where the exercise leaves a choice. This solution treats omitted/zero start as line 1, omitted/zero end as EOF, and
-omitted/zero `max_bytes` as 32,768. It selects the line range before applying
-the output cap. The cap's value remains an implementation choice.
+omitted `max_output_bytes` as 16,384; zero is invalid. It selects the line range
+before budgeting the numbered presentation and continuation. Test exact fits,
+continuation without gaps, a single oversized line, and preserved CRLF/Unicode.
 Its search uses .NET regular expressions; its directory listing sorts names and
 marks directories with `/`. A write can create a path beneath a new directory.
 Keep these choices visible in the tool descriptions so the model can use them.
@@ -4814,8 +4822,8 @@ Left alone, that is a megabyte and a third in every request until the
 session ends.
 
 The rule has four parts. The full result text goes to `cr/io/<handle>`,
-always, for every tool. What enters the context is the same bytes if they fit
-under the cap, sixteen kibibytes by default, and otherwise a head, a line
+always, for every tool. For ordinary tools, what enters the context is the same
+bytes if they fit under the cap, sixteen kibibytes by default, and otherwise a head, a line
 saying how many bytes were omitted and the total size and the path, and a
 tail. The path is the recovery route rather than decoration: the model can
 read a range of it with the `read_file` it already has. And a report never
@@ -4824,11 +4832,56 @@ return what the model has not yet seen, and `ai_callback_pattern` is matched
 against unseen output only, so a prompt the model already saw does not wake
 it twice.
 
-The cap bounds returned payload bytes; the status and omission marker add their
-own text. Keep the complete bytes on disk. Chapter 3's explicit `read_file`
-range and `max_bytes` remain available, but its implicit read cap moves to the
-dispatch layer. Otherwise the tool would discard most of a large file before
-the job could retain it for recovery.
+Command reports have a presentation exception: retain terminal bytes for the GUI
+and recovery, but project a plain log for the model before applying the cap.
+Remove ANSI controls and control-string payloads while interpreting line edits:
+carriage return moves to the start of the current line, printable characters
+replace its contents, and CSI K erases to the end (mode 0/default), through the
+cursor from the start (mode 1), or the whole line (mode 2), without moving the
+cursor. Newline commits the line; the unfinished line is also shown at the end
+of an observation. Retain untouched suffixes unless explicitly erased. Collapse
+these edits within each fresh model observation, never rewriting an already
+published report. Raw output retains the full sequence for recovery.
+
+The GUI applies the same edits to styled characters in each bounded raw window,
+replacing the displayed snapshot rather than appending progress rows. Display
+unfinished lines immediately: a newline is not a prerequisite for visibility.
+A rolling window starts with unknown prior state. This is not a full screen
+emulator: cursor movement between lines and terminal display-column widths for
+tabs, combining marks and wide characters are not simulated. Replacement uses
+Unicode scalars so UTF-8 characters and surrogate pairs are not split by edits.
+
+The Job owns a small escape-parser state across observations, but the model's
+line buffer belongs to one observation. When `send_input` skips already-present
+bytes, consume their parser state without publishing them. Callback patterns and
+cursor offsets still refer to unseen raw output. Generic tool results, raw byte
+counts, and exit status are unchanged.
+
+Verify split sequences across waits and input, hidden hyperlink/control payloads,
+readable-byte clipping with intact UTF-8 boundaries, raw-file retention, and an
+unmodified ordinary-tool control case. Also verify shorter replacements, erase
+modes, Unicode replacements, and split erase controls. GUI snapshots must show
+unfinished progress, overwrite it before newline, and retain replacement colors.
+The retained native regression runs with
+`--terminal-report-tests`; it supplements, rather than replaces, the PTY lifecycle
+and external chapter checks.
+
+For ordinary reports, the cap bounds returned payload bytes; status and omission
+markers add their own text. Keep the complete produced output on disk. File reads
+are different: Chapter 3's `read_file` uses `max_output_bytes` as its sole budget,
+including line prefixes and a source-continuation notice. Freeze the resolved
+budget on the Job before starting its worker and pass it to the reader through
+the existing Job/Tool execution relationship. Do not reparse raw arguments or
+forget a pending one-shot limit. The reader returns complete consecutive lines
+that already fit; the generic head/tail clip must not hide a middle section of
+that read. Its retained output contains the same bounded read, not the omitted
+source. Continue from the original file using the notice's `start_line`.
+
+Verify default reads, exact fits, larger per-call budgets, one-shot precedence,
+numbering overhead, CRLF/Unicode, empty and beyond-EOF selections, unusable tiny
+budgets, and oversized individual lines. The removed `max_bytes` argument must
+refuse rather than silently create a second budget. `--report-contract-tests`
+retains these checks alongside the general report-limit and explanation tests.
 
 Do not let the model choose the truncation. It happens on the way in, at the
 dispatch site, before anything reaches the context window. A model asked to
@@ -10776,6 +10829,11 @@ are separate from the following ownership and safety contracts.
 - Project tools, instructions and results from the existing vocabulary. Preserve
   exact call identity and compatible opaque reasoning; request encrypted reasoning
   for stateless replay. Unsupported media must refuse, not vanish.
+- Set `strict: false` explicitly on every Responses function declaration, before
+  any plan namespace wrapping. Omission can cause provider normalization to make
+  optional arguments mandatory. Preserve the original schema and required list;
+  Ensemble still validates arguments before effects. Test both flat functions and
+  namespaced plan/Codex functions, including optional observation controls.
 - Parse JSON and SSE. Require `response.completed`; failed/incomplete terminal
   events, unfinished fallback items and EOF without success cannot run tools.
   A nonempty terminal output wins. An empty one uses only completed streamed items.
@@ -22499,6 +22557,201 @@ every provider request as a child assignment. The new parent wake was therefore
 mistaken for the second child turn. The corrected fake explicitly receives and
 checks the supervisor's question request before continuing the original two-child-
 assignment checks. It does not disable the wake or relax assignment identity.
+
+### Chat following must not depend on input focus
+
+Bill reported that chat stopped following new output after he touched the
+conversation, particularly on his phone. The renderer treated any focus inside
+the transcript as reading scrollback, even when the reader was at the bottom.
+Focusing the composer removed that veto, making scrolling appear tied to input
+focus rather than position.
+
+Chat now follows when it was within 90 pixels of the bottom before an update,
+regardless of focus. Scrolling back preserves the reader's position; returning
+to the bottom resumes following. Active text selection still suppresses movement,
+and the separate Tools focus safeguard remains unchanged. Focus identifies where
+keyboard interaction goes, not whether the reader wants to follow new output.
+
+The real Chrome regression in `agent/GuiTests/chat-autoscroll-browser.cjs` failed
+before the fix and passed afterward at desktop and phone-sized widths. It checks
+new messages, streamed growth, scrollback, return-to-bottom, and selection
+preservation. The GUI test build passed without warnings or errors. These are
+isolated source-candidate checks, not installation or physical-phone acceptance.
+Before the next book execution, fold this behavior and regression into the GUI
+construction exercises rather than leaving focus as a proxy for reading intent.
+
+### Keep terminal styling out of model reports
+
+Build progress displays emitted ANSI cursor and color operations into command
+reports, obscuring useful text and spending the report's clipping budget. The
+PTY intentionally advertises a capable terminal. Bill pointed out why: the GUI
+uses those bytes for styled shell artifacts. Disabling ANSI globally would fix
+one consumer by degrading another.
+
+The correction leaves the command environment, raw output file and GUI window
+unchanged. Command observations project a plain log before clipping: control
+sequences and control-string payloads are hidden, and carriage-return progress
+updates become separate lines. Job-owned parser state survives split sequences
+across waits and input; skipped input-prefix bytes advance that state silently.
+Raw cursor offsets, callback-pattern matching, byte counts and exit status remain
+unchanged. Ordinary tool output is not filtered. This is not a terminal emulator
+and does not collapse repeated progress messages or suppress command verbosity.
+
+The real-PTY regression failed before the correction and passed afterward. It
+checks ANSI-rich raw retention, readable-byte clipping, Unicode boundaries,
+split controls, input/wait continuation and an unchanged ordinary-tool result.
+The process/lifecycle checks, GUI terminal decoder, full GUI consumer and raw
+Job-window checks also passed. The full native run recorded 404 passes and one
+failure in the separate symlink-swap fixture's directory-move helper; the focused
+sandbox rerun passed all four checks. The full run is therefore not claimed green.
+Chapter 4 now teaches the projection and its construction checks. Installation
+and live human acceptance remain separate from these source-candidate results.
+
+### Replace progress lines without waiting for newline
+
+Bill accepted the ANSI cleanup in the live dev host, then found that successive
+progress values still appeared as separate lines in both reports and artifacts.
+The first fix intentionally made a log rather than interpreting line edits;
+keeping every redraw readable was not the desired presentation. Raw files
+already preserve that evidence, so presentation can collapse supported edits.
+
+The refinement handles carriage return and CSI erase-line modes 0, 1 and 2.
+Each current-line buffer retains untouched characters until overwritten or
+erased; newline commits it. Unicode scalar replacement avoids splitting encoded
+characters, but does not emulate terminal display widths or multi-line cursor
+movement. Model buffers cover only fresh output in one observation: a report
+already delivered cannot be overwritten. Escape-parser state still crosses waits
+and input, and raw files, offsets, callbacks and exit status remain unchanged.
+
+The shared JavaScript artifact decoder applies the same line edits while retaining
+styles on surviving characters. Each raw-window refresh replaces the existing
+rendered snapshot. Bill emphasized that unfinished text must appear immediately:
+the decoder emits its current line even without a newline, so a later snapshot
+can visibly replace it. A window that has rolled out earlier bytes starts with
+unknown prior state, as before.
+
+The old GUI carriage-return regression failed against the new expectation; the
+updated decoder passes 24 checks, including successive unfinished snapshots,
+replacement colors, erase modes and Unicode. The real-PTY regression passes
+line replacement and split erase sequences as well as the retained raw-output,
+clipping and ordinary-tool checks. Both candidate builds passed with zero warnings
+or errors; the four process/lifecycle checks, full GUI consumer and independent
+raw Job-window checks passed. The full native suite was not rerun for this
+refinement; its earlier result remains recorded above. Bill then reported rebuilding
+and restarting dev and confirmed that the live progress test worked, including
+unfinished-line display and replacement. This is human-reported dev acceptance,
+not a claim about installation in other hosts. Chapter 4 now includes the
+construction contract.
+
+### Test explanation batches and distinguish clipping limits
+
+Bill asked whether one visible description covers several tool calls in a single
+batch. A live batch of three directory listings succeeded. A retained loopback
+provider test drives the real Agent with one explanation and three calls: all
+three execute. Missing or late explanations are refused, and an explanation in
+one provider response does not authorize an unexplained later response. The
+requirement is per finalized response, not per individual call within it.
+
+Report-cap tests establish the 16,384-byte default boundary, positive explicit
+overrides, one-shot consumption and explicit-over-pending precedence. Zero is
+invalid for the report cap, unlike the then-current source-read cap's
+zero-means-default convention. A 20,000-byte fixture demonstrated a usability mismatch: the default
+32,768-byte source read succeeds, but the numbered result exceeds the default
+16,384-byte report. A larger report cap or bounded line range avoids clipping;
+source truncation and report clipping remain separate facts. These findings do
+not establish that a larger global cap is appropriate, and no runtime policy
+changed in this investigation. The focused `--report-contract-tests` run passes
+both cases with a clean build; the initial test-option fallthrough was corrected.
+
+
+### One file read, one byte budget
+
+Bill challenged the two exposed limits: asking for a larger source read still
+required a second increase to avoid report clipping. We removed `max_bytes` from
+`read_file`; its only byte budget is now `max_output_bytes`, default 16,384. This
+is an API simplification, not a global increase in context consumption. Calls
+using the obsolete argument refuse rather than silently ignoring it.
+
+The Job dispatcher resolves per-call and one-shot options once, then freezes the
+initial budget on the Job before its worker starts. The file reader uses that
+value through its existing Job execution relationship. It counts UTF-8 source,
+actual line-number prefixes and the continuation notice together. A selected
+range that fits is returned completely. Otherwise it returns consecutive whole
+lines, reserving space for a notice naming the next unread `start_line`. It never
+hides a middle section using generic head/tail clipping. If the first requested
+line cannot fit, the notice names it and the larger budget required; no partial
+line is returned. A budget too small even for the notice is refused.
+
+This also preserves Unicode, CRLF, indentation and an unterminated final line.
+Structured file evidence remains unnumbered source and records incompleteness.
+The retained Job output is the bounded read result; omitted source remains in
+the original file. A later wait with an explicitly smaller report cap can still
+clip delivery, but does not change the original read. One-shot consumption
+metadata and error-report wrappers remain separate from the successful read's
+payload budget.
+
+The new regression failed against the old default-read behavior, then passed
+with the fix. It covers default-sized contiguous reads and recovery, a complete
+100 KiB line with one larger cap, exact boundaries, Unicode/CRLF, too-small
+budgets, removed-argument refusal and one-shot precedence. General tool and file
+evidence tests pass; 78 fiction Python checks pass after removing the redundant
+source argument from generated review tasks. The native build has zero warnings
+or errors. The full native suite passes 407 checks with zero failures, including
+the complete-reviewer-read transport check. The external workflow
+grader stopped on a child-control schema mismatch before exercising these reads;
+that is not a successful external check. Installation and live acceptance remain
+separate.
+
+Chapters 3 and 4, the file-reading skill, reviewer guidance and the workflow tool
+contract now teach the single-budget behavior. The lesson is that independent
+internal boundaries should not force callers to coordinate overlapping controls
+for one read.
+
+
+### Optional arguments must survive the Responses boundary
+
+After the single-budget file-read repair, Bill's dev Agent still supplied
+`max_output_bytes: 16384` while promising to omit it. The model reported that its
+visible interface required the field. Our native declaration made only `path`
+required; its observation options were optional. `Engine/Render.cs` flattened
+Responses functions and wrapped plan/Codex tools in the `ensemble` namespace,
+but did not explicitly select non-strict function schemas. A native default did
+not establish that the provider-facing interface permitted omission.
+
+Bill authorized a direct probe of the pinned Codex Responses endpoint using the
+existing read-only OAuth grant. Two otherwise identical synthetic tool requests
+used `gpt-6-astra`, the Ensemble namespace, one required `label` string and an
+optional `max_output_bytes` integer. Both instructed the model to omit the
+optional field. With `strict` absent, the returned arguments were
+`{"label":"test","max_output_bytes":16384}`. With `strict: false`, they were
+`{"label":"test"}`. Both exchanges returned HTTP 200 and completed; no tool
+executed. This paired behavioral evidence supports strict-schema normalization
+as the cause, but does not expose server internals or prove every optional field
+on every model behaves identically. An initial Python TLS trust failure and an
+unavailable older model did not exercise the schema; system curl retained TLS
+verification, and the successful pair used the actual session model. Credentials
+were neither printed nor modified.
+
+The correction sets `strict: false` on each Responses function declaration before
+namespace wrapping. The scope is the Responses surface, not all provider schemas
+or only `read_file`. Required fields, authoritative tool schemas and local
+argument validation remain unchanged. We rejected adding dummy default arguments:
+omission can mean inherit a setting, which is not necessarily equivalent to
+supplying a value or null.
+
+The retained projection regression failed on the missing explicit setting before
+the correction, then passed. It covers flat API functions, plan namespaces and
+Codex namespaces, preserving a required field alongside optional body and
+observation fields. The build has zero warnings/errors; all 10 Responses and
+7 Codex focused tests pass. The full native suite passes 407 checks with zero
+failures. Chapter 16 now teaches the transport choice. The engineering work did
+not install or restart the application. Bill subsequently confirmed that the
+fix works in live use; that human acceptance is separate from the direct endpoint
+probe and automated checks.
+
+The lesson is to preserve optionality across the entire transport. Descriptions
+and runtime defaults cannot compensate for a model-facing schema that requires
+the argument.
 
 ---
 

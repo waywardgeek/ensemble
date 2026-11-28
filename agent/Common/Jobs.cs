@@ -81,6 +81,17 @@ public sealed partial class Job
     private JobStatus status = JobStatus.Running;
     private bool isError;
     private bool commandJob;
+    // Frozen at admission; file reads size their numbered result to this budget.
+    internal int InitialReportBytes { get; private set; }
+    // Model-only terminal projection follows the raw observation cursor. The
+    // retained output and GUI windows keep their original terminal bytes.
+    private enum TerminalReportState { Text, Escape, Intermediate, Csi, ControlString, StringEscape }
+    private TerminalReportState terminalReportState;
+    private int terminalEraseMode;
+    private static partial int PlainTerminalByte(byte value, ref TerminalReportState state, ref int eraseMode);
+    private partial byte[] PlainCommandReport(ReadOnlySpan<byte> source);
+    private partial void SkipCommandReportBytes();
+
     // Remote completion is ordered structured content, not a process byte stream.
     // The first terminal observation advances the cursor past this value. Retain
     // it until destruction so automatic collection can read it independently;
@@ -110,7 +121,7 @@ public sealed partial class Job
     public partial Jobs Parent();
     public partial JobInfo Snapshot();
     internal partial void Start(Tool? tool, ToolCallPart sanitized, Exception? admissionError,
-        McpClient? automaticClient = null);
+        McpClient? automaticClient = null, JobLimits? limits = null);
     // Wait for the real worker; cancellation detaches this wait, not the Job.
     internal partial Task WaitForCompletionAsync(CancellationToken cancellation);
     // Wait for completed output without consuming the public observation cursor.
