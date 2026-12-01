@@ -914,9 +914,25 @@ has something real to talk to. A command that emits more than a megabyte
 | `sendinput` | 10 | pattern wakes on the prompt and not the echo; input reaches the process; its reply comes back; clean exit recorded |
 | `debugger` | 5 | the fake drives `dlv` to a breakpoint and reads `42` |
 | `killjob` | 10 | `job_killed{reason kill_job, status killed}`; the post-kill wait is told `killed`, never `done` or an exit code; a 30 s waiter returns early; the pid is dead |
-| `bigoutput` | 15 | full output on disk with first and last line; inline within the cap, naming locator and exact total; `max_output_bytes 2048` honored; `read_file` of a 1 MiB file truncated the same way, at dispatch |
+| `bigoutput` | 15 | shell output retained in full with first/last sentinels and capped delivery, including the 2,048-byte override; file reads retain their bounded numbered result, honor the omitted 16 KiB budget and an explicit larger budget, and recover ranges from the original source |
 | `toollimits` | 10 | `tool_limits` is not a job; applies to the next call; one-shot; pattern form wakes; the call's explicit argument wins |
 | `shutdown` | 5 | a job still running when the model stops is killed at exit and `job_killed{reason shutdown, status killed}` is logged |
+
+The `bigoutput` file-read comparisons are retained behavioral checks. The Job
+artifact must equal the successful numbered read result, byte for byte, and its
+byte count must describe that result—not the raw source file. With no explicit
+budget, the large fixture must return consecutive complete source lines starting
+at line 1, followed by one bracketed continuation notice containing
+`start_line=N`; N is the first unread source line. Numbering and notice together
+must fit 16,384 UTF-8 bytes. The notice occupies one line (a final newline is
+permitted); source lines use `N: text` and LF exactly. The explicit 40,000-byte
+read of lines 1–400 must return that entire numbered range, which exceeds the
+default budget. A separate read of original-source lines 301–310 must retain
+those source numbers. The grader checks the default notice's next-line value;
+the separate range check exercises recovery addressing, not an automatic loop
+that follows the returned cursor. Do not strip numbering to compare artifacts,
+or recover source through an already-numbered Job file. Shell output retains its
+separate full-capture-and-capped-delivery checks.
 
 These retained jobs checks sum to 100. The merged chapter separately grades
 the public boundary for 60 points:
@@ -1011,7 +1027,9 @@ those architectural properties. Keep the source findings alongside the runtime
 results; do not label a printed log line proof of ownership.
 
 The non-shell controls matter: removing the `read_file` legs from `jobmodel`
-and `bigoutput` lets a shell-only implementation score 100. Uniform supervision
+and `bigoutput` lets a shell-only implementation score 100. File reads still own
+their source selection: uniform Job supervision does not turn a bounded read
+into an unlimited copy of its source file. Uniform supervision
 must be tested with tools that do not look like processes.
 
 ### What would still pass if I deleted this?

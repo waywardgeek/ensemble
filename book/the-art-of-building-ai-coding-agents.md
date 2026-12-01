@@ -5373,9 +5373,25 @@ has something real to talk to. A command that emits more than a megabyte
 | `sendinput` | 10 | pattern wakes on the prompt and not the echo; input reaches the process; its reply comes back; clean exit recorded |
 | `debugger` | 5 | the fake drives `dlv` to a breakpoint and reads `42` |
 | `killjob` | 10 | `job_killed{reason kill_job, status killed}`; the post-kill wait is told `killed`, never `done` or an exit code; a 30 s waiter returns early; the pid is dead |
-| `bigoutput` | 15 | full output on disk with first and last line; inline within the cap, naming locator and exact total; `max_output_bytes 2048` honored; `read_file` of a 1 MiB file truncated the same way, at dispatch |
+| `bigoutput` | 15 | shell output retained in full with first/last sentinels and capped delivery, including the 2,048-byte override; file reads retain their bounded numbered result, honor the omitted 16 KiB budget and an explicit larger budget, and recover ranges from the original source |
 | `toollimits` | 10 | `tool_limits` is not a job; applies to the next call; one-shot; pattern form wakes; the call's explicit argument wins |
 | `shutdown` | 5 | a job still running when the model stops is killed at exit and `job_killed{reason shutdown, status killed}` is logged |
+
+The `bigoutput` file-read comparisons are retained behavioral checks. The Job
+artifact must equal the successful numbered read result, byte for byte, and its
+byte count must describe that result—not the raw source file. With no explicit
+budget, the large fixture must return consecutive complete source lines starting
+at line 1, followed by one bracketed continuation notice containing
+`start_line=N`; N is the first unread source line. Numbering and notice together
+must fit 16,384 UTF-8 bytes. The notice occupies one line (a final newline is
+permitted); source lines use `N: text` and LF exactly. The explicit 40,000-byte
+read of lines 1–400 must return that entire numbered range, which exceeds the
+default budget. A separate read of original-source lines 301–310 must retain
+those source numbers. The grader checks the default notice's next-line value;
+the separate range check exercises recovery addressing, not an automatic loop
+that follows the returned cursor. Do not strip numbering to compare artifacts,
+or recover source through an already-numbered Job file. Shell output retains its
+separate full-capture-and-capped-delivery checks.
 
 These retained jobs checks sum to 100. The merged chapter separately grades
 the public boundary for 60 points:
@@ -5470,7 +5486,9 @@ those architectural properties. Keep the source findings alongside the runtime
 results; do not label a printed log line proof of ownership.
 
 The non-shell controls matter: removing the `read_file` legs from `jobmodel`
-and `bigoutput` lets a shell-only implementation score 100. Uniform supervision
+and `bigoutput` lets a shell-only implementation score 100. File reads still own
+their source selection: uniform Job supervision does not turn a bounded read
+into an unlimited copy of its source file. Uniform supervision
 must be tested with tools that do not look like processes.
 
 ### What would still pass if I deleted this?
@@ -22752,6 +22770,50 @@ probe and automated checks.
 The lesson is to preserve optionality across the entire transport. Descriptions
 and runtime defaults cannot compensate for a model-facing schema that requires
 the argument.
+
+
+### The Chapter 4 gate must grade tool output, not source backups
+
+A GitHub report against `36eb7ab` identified conflicting Chapter 4 expectations.
+The `bigoutput` check required a file-read Job artifact to equal the raw source,
+while `jobmodel` required retained tool output. Once Chapter 3 added source-line
+numbers, those were different byte sequences. The fixtures could technically be
+satisfied by inconsistent special cases, but they did not teach one coherent
+contract. The large read also supplied `max_bytes:2000000`, bypassing the default
+it claimed to test. Reading an already-numbered artifact for source recovery
+added another numbering layer.
+
+The newer single-budget reader made the stale gate more consequential:
+`max_bytes` was removed, and the successful read itself contains a bounded,
+complete-line prefix with a continuation into the original source. A Job retains
+that full tool result, not an unlimited source backup. The repair keeps the shell
+flood and small delivery-cap checks unchanged, replaces the raw file comparison
+with numbered result/artifact equality, omits the read budget in the default
+case, adds a 40,000-byte read of lines 1–400, and separately checks original-source
+lines 301–310. The default continuation must identify the next unread line;
+the fixed range call tests source addressing rather than dynamically following
+that notice. Chapter 4 now publishes these exact comparisons and distinguishes
+uniform Job ownership from tool-specific source selection.
+
+Independent Go evidence fixtures exercise the entire `bigoutput` check: valid
+numbered results pass; raw artifacts, ignored default and explicit budgets,
+wrong continuation, partial source lines, double numbering, mismatched artifacts,
+truncated shell capture and ignored small shell caps fail for their intended
+reasons. Building these fixtures first exposed incorrect event wrappers and a
+restored shell call with the wrong callback; those were corrected rather than
+weakening the shell checks. The partial-line mutation also exposed an overly
+permissive notice check, corrected to require a standalone bracketed notice.
+The ten evidence cases and a harness-argument regression pass. An uncached
+`go test` passes `internal/grade`, `internal/gradeedition3`, and
+`cmd/grade-edition3`; `cmd/grade-edition2` compiles and contains no tests. The
+harness regression ensures the default call omits both byte-budget arguments
+and the larger call uses only `max_output_bytes`. These are retained behavioral
+tests. They do not certify the reporter's Python implementation or
+claim a fresh full reconstruction passed. Frozen edition archives are unchanged.
+
+The lesson is that a retained Job output is evidence of what its tool produced,
+not necessarily a copy of what the tool inspected. A contract change must reach
+the published gate and its default-path fixtures, not just the runtime tests.
 
 ---
 

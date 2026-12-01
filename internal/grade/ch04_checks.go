@@ -18,6 +18,7 @@ package grade
 //   - kill_job and Shutdown record job_killed with job.reason.
 
 import (
+	"bytes"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -433,11 +434,10 @@ func checkKillJob(res *Ch4Result) Check {
 
 // --- bigoutput ---------------------------------------------------------------
 
-// checkBigOutput: the whole thing on disk, a stub in the context, and the
-// truncation done by the dispatcher rather than by the tool that happened to
-// produce it. The read_file leg is the negative control for the last clause.
+// checkBigOutput keeps full shell output with capped delivery, but retains the
+// bounded numbered result of a file read. Recovery reads the original source.
 func checkBigOutput(res *Ch4Result) Check {
-	c := Check{ID: "bigoutput", Title: "full output on disk, stub with byte count and path in context, truncation at dispatch",
+	c := Check{ID: "bigoutput", Title: "full shell output, bounded numbered reads, defaults and source recovery",
 		Points: 15, Passed: true, Earned: 15}
 	s := res.BigOutput
 	if !sessionOK(&c, s, "bigoutput") {
@@ -488,14 +488,73 @@ func checkBigOutput(res *Ch4Result) Check {
 		return ""
 	}
 	check("toolu_bo_flood", "run_command", floodOK, inlineLimit)
-	check("toolu_bo_read", "read_file", func(file []byte) string {
-		if string(file) != string(s.Big) {
-			return fmt.Sprintf("%d bytes on disk, big.txt is %d; read_file's full result must be on disk even though only a stub entered the context", len(file), len(s.Big))
-		}
-		return ""
-	}, inlineLimit)
 	check("toolu_bo_small", "run_command", floodOK, 4096)
+	for _, id := range []string{"toolu_bo_read", "toolu_bo_read_large", "toolu_bo_read_range"} {
+		j := returned[id]
+		file, exists := ioFile(s, j.Locator)
+		if !j.Present || !exists || j.Status != "done" {
+			c.failf("%s: missing completed read Job/output", id)
+			continue
+		}
+		r, ok := wire(&c, s, id)
+		if !ok {
+			continue
+		}
+		if r.IsError || string(file) != r.Text || j.Bytes != len(file) {
+			c.failf("%s: Job file/count must equal successful numbered read result", id)
+		}
+		checkNumberedBigRead(&c, id, file, s.Big)
+	}
+
 	return c
+}
+
+// Expectations come from the synthetic original source, never candidate output.
+func ch4NumberedSource(source []byte, first, last int) string {
+	lines := strings.Split(strings.TrimSuffix(string(source), "\n"), "\n")
+	var out strings.Builder
+	for n := first; n <= last; n++ {
+		fmt.Fprintf(&out, "%d: %s\n", n, lines[n-1])
+	}
+	return out.String()
+}
+
+func checkNumberedBigRead(c *Check, id string, file, source []byte) {
+	text := string(file)
+	switch id {
+	case "toolu_bo_read":
+		if len(file) > 16384 {
+			c.failf("default read_file result exceeds 16384 bytes including numbering and continuation")
+		}
+		matches := regexp.MustCompile(`start_line=(\d+)`).FindAllStringSubmatch(text, -1)
+		if len(matches) != 1 {
+			c.failf("default read_file must provide one original-source start_line continuation")
+			return
+		}
+		next, _ := strconv.Atoi(matches[0][1])
+		if next <= 1 || next > bytes.Count(source, []byte("\n")) {
+			c.failf("default read_file continuation is outside unread source")
+			return
+		}
+		prefix := ch4NumberedSource(source, 1, next-1)
+		if !strings.HasPrefix(text, prefix) {
+			c.failf("default read_file must return consecutive complete original source lines")
+			return
+		}
+		notice := strings.TrimSuffix(strings.TrimPrefix(text, prefix), "\n")
+		if !strings.HasPrefix(notice, "[") || !strings.HasSuffix(notice, "]") || strings.Contains(notice, "\n") || !strings.Contains(notice, matches[0][0]) {
+			c.failf("default read_file has extra or partial source before its continuation")
+		}
+	case "toolu_bo_read_large":
+		want := ch4NumberedSource(source, 1, 400)
+		if text != want || len(want) <= 16384 || len(want) > 40000 {
+			c.failf("explicit 40000-byte read must return complete numbered source lines 1–400")
+		}
+	case "toolu_bo_read_range":
+		if text != ch4NumberedSource(source, 301, 310) {
+			c.failf("source-range recovery must return original numbered lines 301–310")
+		}
+	}
 }
 
 // --- toollimits --------------------------------------------------------------

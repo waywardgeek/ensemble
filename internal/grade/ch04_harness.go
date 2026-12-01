@@ -429,10 +429,12 @@ func ch4BigOutputReplies(h map[string]string) []fakevendor.Reply {
 	return []fakevendor.Reply{
 		ch4step("Running the flood.", "run_command",
 			`{"command":`+q(h["flood"])+`,"ai_callback_delay":20}`, "toolu_bo_flood"),
-		// NEGATIVE CONTROL for "truncation happens at dispatch": a different
-		// tool, asked for the whole of a file bigger than the cap.
-		ch4step("Reading the whole big file.", "read_file",
-			`{"path":"big.txt","max_bytes":2000000}`, "toolu_bo_read"),
+		// Default source selection is bounded; its Job artifact is the numbered
+		// prefix plus continuation, not a raw copy of the whole input file.
+		ch4step("Read the big file with the default budget.", "read_file",
+			`{"path":"big.txt"}`, "toolu_bo_read"),
+		ch4step("Read a larger bounded source range.", "read_file", `{"path":"big.txt","start_line":1,"end_line":400,"max_output_bytes":40000}`, "toolu_bo_read_large"),
+		ch4step("Recover lines from the original source.", "read_file", `{"path":"big.txt","start_line":301,"end_line":310}`, "toolu_bo_read_range"),
 		ch4step("Running the flood with a small cap.", "run_command",
 			`{"command":`+q(h["flood"])+`,"ai_callback_delay":20,"max_output_bytes":2048}`, "toolu_bo_small"),
 		ch4done("Big outputs handled."),
