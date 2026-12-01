@@ -72,7 +72,7 @@ nonnegative values. This distinction preserves the older constructor contract
 without making negative numbers a new public preference.
 
 At turn start, the actor reads the current policy and resolves zero to the
-default 200 batches. Keep that captured value until the turn ends. A queued turn
+default 500 batches. Keep that captured value until the turn ends. A queued turn
 captures when it actually starts, not when the prompt first arrives. A hint that
 continues an active turn does not create a new budget.
 
@@ -127,7 +127,7 @@ shortcut controls never patch shared fields.
 | `tts_speed` | `1.0` | finite number, clamped to 0.25–4.0 |
 | `font_size` | `18` | 32-bit integer, clamped to 12–32 pixels |
 | `pause_while_speaking` | `true` | JSON Boolean |
-| `max_tool_rounds` | `0` | nonnegative 32-bit integer; zero means auto/200 |
+| `max_tool_rounds` | `0` | nonnegative 32-bit integer; zero means auto/500 |
 
 Wrong types, invalid enum values, negative budgets, out-of-range integer
 representations, and unknown fields leave their prior values unchanged. A patch

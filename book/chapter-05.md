@@ -474,7 +474,7 @@ and detaches the graph.
 ### Limits and lifetime
 
 A positive `ToolRoundLimit` permits that many tool **batches** per human turn.
-Zero selects the named default of 200; a negative value disables the cap. After
+Zero selects the named default of 500; a negative value disables the cap. After
 the last permitted batch, the model may consume its results and answer. If it
 requests another batch, execute none of it, pair every call as not executed, and
 return a distinguishable limit error. Do not edit signed assistant content or

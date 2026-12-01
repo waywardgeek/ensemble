@@ -842,7 +842,7 @@ public sealed partial class Agent
             int byteTarget = ContextByteBudget();
             pendingResultStubs = configuration.StubsToolResults && byteTarget > 0
                 && !parsed.Events.Any(fact => fact.Kind == EventKind.ErrorOccurred)
-                ? SelectImmediateCuts(History().View(), responseID, byteTarget / 100)
+                ? SelectImmediateCuts(History().View(), responseID, ImmediateResultStubThresholdBytes)
                 : [];
             foreach (var fact in parsed.Events)
             {

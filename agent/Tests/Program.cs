@@ -30,6 +30,8 @@ var failures = 0;
 var passed = 0;
 var temp = Path.Combine(Environment.GetEnvironmentVariable("CH02_TEST_DIR") ?? Path.GetTempPath(), "ch02-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(temp);
+// Expected actor homes must use filesystem identity, not a temporary-root symlink spelling.
+temp = Sandbox.CanonicalPath(temp);
 void CheckCase(string name, Action action)
 {
     try

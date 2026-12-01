@@ -97,9 +97,13 @@ public sealed partial class Agent
     // in-flight turn's boundary. Negative constructor seeds retain Chapter 5's
     // library-only unlimited behavior; the runtime setter accepts >= 0 only.
     private int nextTurnToolLimit;
-    // Ingress-protected target for the opt-in immediate result threshold T/100.
+    // Ingress-protected context budget; zero also disables opt-in result stubbing.
+    // The result cutoff is independent of the overall context budget.
     // Retained batches are never cut later merely because of their size.
     public const int DefaultContextByteBudget = 400_000;
+    // Serialized UTF-8 results above this size are eligible after first use.
+    // Keep tiny receipts when replacing them would save little context.
+    public const int ImmediateResultStubThresholdBytes = 2048;
     private int contextByteBudget = DefaultContextByteBudget;
     public partial int ContextByteBudget();
     public partial void SetContextByteBudget(int bytes);

@@ -657,7 +657,7 @@ One Agent-owned target defaults to 400,000 bytes; result/call-stub bands derive
 T/8 and T/16, with hysteresis above twice each band. The API and CLI target zero
 disables automatic cuts. `--context-budget-bytes N` overrides
 `EN_CONTEXT_BUDGET_BYTES`. Explicit `--stub-tool-results` (or
-`EN_STUB_TOOL_RESULTS=1`) adds once-only T/100 stubbing and `keep_tool_results`;
+`EN_STUB_TOOL_RESULTS=1`) adds once-only stubbing above 2,048 serialized UTF-8 bytes and `keep_tool_results`;
 it is off by default. A keep is not immunity from the ordinary budget ladder.
 
 `micro_handoff` records its ordinary result and companion outcomes before the

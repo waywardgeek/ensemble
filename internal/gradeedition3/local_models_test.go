@@ -151,6 +151,11 @@ func TestLocalModelExternal(t *testing.T) {
 func TestLocalModelClearedEnvironment(t *testing.T) {
 	t.Setenv("LLM_API_KEY", "private-sentinel-not-forwarded")
 	root := t.TempDir()
+	// The shell resolves working-directory symlinks; HOME must use the same identity.
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	output, diagnostic, err := runLocalModelCommand(ctx, root, localModelEnvironment(root), "/bin/sh", "-c", `test -z "$LLM_API_KEY" && test "$HOME" = "$PWD" && printf clean`)

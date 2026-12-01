@@ -92,6 +92,8 @@ static partial class McpTests
     {
         string directory = Path.Combine(Path.GetTempPath(), "mcp-process-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
+        // Python os.getcwd() resolves ancestor symlinks (for example /tmp on macOS).
+        directory = Sandbox.CanonicalPath(directory);
         string script = Path.Combine(directory, "peer.py");
         // A working external server: it checks handshake order, floods stderr
         // beyond pipe capacity, then speaks ordinary correlated JSON-RPC.

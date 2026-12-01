@@ -105,7 +105,8 @@ public sealed partial class Configuration
     public readonly string ReasoningSummary;
     // Delivery override; canonical response content must not depend on it.
     public readonly bool DisableStreaming;
-    // Zero selects 200; a positive value caps tool batches; negative is unlimited.
+    public const int DefaultToolRoundLimit = 500;
+    // Zero selects the default; a positive value caps tool batches; negative is unlimited.
     public readonly int ToolRoundLimit;
     public partial Configuration(
         Vendor vendor,
@@ -114,7 +115,7 @@ public sealed partial class Configuration
         string apiKey = "",
         string resolvedModel = "",
         bool requireToolExplanation = false,
-        int toolRoundLimit = 200,
+        int toolRoundLimit = DefaultToolRoundLimit,
         string primaryInstructions = "You are a helpful assistant.",
         bool disableStreaming = false,
         bool deferredTools = false,

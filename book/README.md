@@ -166,3 +166,19 @@ Regression checks:
 ```sh
 python3 -m unittest discover -s book -p 'test_*.py'
 ```
+
+## Local test path identity
+
+Run `make test` from the repository root with both .NET and Go on `PATH`.
+Fixtures that compare actor homes or subprocess working directories must
+canonicalize their temporary roots after creating them. `Path.GetFullPath`
+makes a path absolute but does not resolve ancestor symlinks. On macOS,
+`/tmp` resolves to `/private/tmp`; Python and shell working-directory reports
+can therefore differ from the original temporary-path spelling.
+The C# fixtures use `Sandbox.CanonicalPath`; the Go environment-isolation
+fixture uses `filepath.EvalSymlinks`. Preserve the ownership, confinement,
+and credential-isolation assertions rather than relaxing them.
+
+On macOS, exercise this boundary with
+`TMPDIR=/tmp CH02_TEST_DIR=/tmp make test`, as well as normal `make test`.
+These are local acceptance checks, not a paid-provider campaign.

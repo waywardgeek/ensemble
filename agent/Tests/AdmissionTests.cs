@@ -114,7 +114,11 @@ internal static partial class ActorTests
             Check(agent.History().Events().Count(e => e.Kind == EventKind.ToolReturned) == 4,
                 "Missing results from unlimited batches.");
             Check(new Configuration(Vendor.Anthropic, "local", "http://127.0.0.1", toolRoundLimit: 0)
-                .ToolRoundLimit == 200, "Zero no longer selects the default.");
+                .ToolRoundLimit == 500, "Zero no longer selects the default.");
+            Check(new Configuration(Vendor.Anthropic, "local", "http://127.0.0.1")
+                .ToolRoundLimit == 500, "Omitted limit no longer selects the default.");
+            Check(new Configuration(Vendor.Anthropic, "local", "http://127.0.0.1", toolRoundLimit: 200)
+                .ToolRoundLimit == 200, "Explicit batch limit was replaced by the default.");
         }
         finally
         {

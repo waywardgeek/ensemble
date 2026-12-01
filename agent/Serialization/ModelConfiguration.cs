@@ -75,7 +75,7 @@ public sealed partial class Configuration
     {
         PrimaryInstructions = instructions;
         RequireToolExplanation = compressor;
-        ToolRoundLimit = compressor ? 3 : 200;
+        ToolRoundLimit = compressor ? 3 : DefaultToolRoundLimit;
         if (!compressor)
         {
             CacheBreakpoints = false;

@@ -292,7 +292,7 @@ public sealed partial class Tool
                 break;
             case ToolKind.KeepToolResults:
                 name = "keep_tool_results";
-                description = "Keep the previous tool batch whole instead of once-only result stubbing. Call in the consuming response; takes no arguments. Later budget/explicit clearing still applies.";
+                description = "Preserve the previous tool batch against once-only result stubbing. Call in the response consuming those results; seeing them now does not preserve them for later requests. Takes no arguments. Kept batches are not reconsidered by size; explicit handoff or clearing can still remove them.";
                 break;
             case ToolKind.MicroHandoff:
                 name = "micro_handoff";

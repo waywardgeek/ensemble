@@ -13,7 +13,7 @@ The breakfast story, byte measurements, and compaction experiments described her
 ## TL;DR: what you build
 
 1. **One owner for each decision.** Agent selects reductions at safe actor boundaries; History applies recorded facts; Engine renders the resulting Context. A worker never trims History or decides when another model request may start.
-2. **Retention is a decision, not a hidden size cap.** The default target is 400,000 bytes; opt-in immediate stubbing uses T/100. There is no later T/8 result band or T/16 call/stub band that overrides a retained batch. A large result deliberately kept for discussion remains available until an explicit reduction such as handoff.
+2. **Retention is a decision, not a hidden size cap.** The default target is 400,000 bytes; opt-in immediate stubbing uses a separate 2,048-byte cutoff. There is no later T/8 result band or T/16 call/stub band that overrides a retained batch. A large result deliberately kept for discussion remains available until an explicit reduction such as handoff.
 3. **An explicit keep-or-stub option.** For opted-in configurations, a large result is considered once after a successful request presents it. The model may call `keep_tool_results` in the consuming response. Ordinary models do not acquire this policy from a guessed name.
 4. **A real checkpoint kind.** `micro_handoff` records an ordinary result and then `HandoffRecorded`. The reducer removes tool traffic and private replay material, replaces older active handoff notes, and preserves visible dialogue and manuals.
 5. **Immediate revocation, retained instructions.** Pending skill unload removes authority, including deferred references and automatic snapshots. Its manual remains in SYSTEM. Retiring that manual is not this chapter's job.
@@ -128,7 +128,7 @@ Some sessions benefit from more aggressive treatment of a large result after its
 
 The concrete `keep_tool_results` control is installed and granted for this option. It takes no policy arguments. A successful model-dispatched call vetoes the immediate cuts staged for that consuming response. A same-named custom tool is not the control. Invalid arguments, a failed call or an undispatched interrupted call do not count as keeping.
 
-Selection occurs against the Context that was presented, before recording the consuming response. Results larger than T/100 are candidates. The actor holds only temporary proposed cuts while that response's tool batch completes. Successful keep discards those proposals; otherwise the actor records the cuts after all companion outcomes are durable.
+Selection occurs against the Context that was presented, before recording the consuming response. Results whose serialized UTF-8 representation exceeds 2,048 bytes are candidates; equality is retained. This cutoff is independent of the context budget, avoiding accumulation of small disposable results without replacing tiny receipts for negligible savings. The actor holds only temporary proposed cuts while that response's tool batch completes. Successful keep discards those proposals; otherwise the actor records the cuts after all companion outcomes are durable.
 
 Every completed assistant response has a canonical entry, even an empty response. That entry closes the prior batch's once-only decision boundary. A later text-only turn or snapshot-only restart must not reconsider a batch that was kept. This uses the existing conversation structure rather than a persistent batch registry.
 
