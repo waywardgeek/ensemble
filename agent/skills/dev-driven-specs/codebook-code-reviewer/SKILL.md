@@ -39,6 +39,12 @@ Distinguish implementation defects, teaching gaps, grader defects and setup fail
 Only an explicit privileged assignment permits reference or private-grader review;
 judge both against the contract and keep those details out of reconstruction inputs.
 
+When an assigned knowledge-patch reconstruction includes comparison with an older
+implementation, the privileged orchestrator owns that comparison unless your review
+explicitly grants such access. Do not turn old code into unstated requirements or
+leak it to the builder. Initial test success and final post-comparison acceptance
+may be separate recorded boundaries; no additional reviewer loop is implied.
+
 Report what you inspected, findings and remaining uncertainty.
 Review assists the collaborator; it does not waive requirements or create a new
 approval gate for every chapter of an autonomous run.

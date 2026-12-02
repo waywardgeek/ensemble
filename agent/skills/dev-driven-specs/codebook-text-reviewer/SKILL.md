@@ -14,9 +14,14 @@ Check that:
 - Exact requirements, examples, exercises and graders agree, without hidden rules.
 - Construction instructions do not depend on private authoring conversations.
 - Claims, commands and examples match actual evidence, not imagined success.
-- Corrections improve the original teaching rather than append a patch diary.
-  For crossover, every fix is explained in prose with its problem, reason and
-  verification, ready to inform the construction chapters before the next execution.
+- For reconstruction-ready teaching, corrections are absorbed at the original
+  construction points rather than left as repair archaeology. During maintenance,
+  an explicitly pending fix-it/crossover chapter is legitimate spec-debt: each fix
+  explains its problem, reason and verification, ready for later absorption. Do not
+  require immediate redistribution merely to approve a current-system correction.
+- Revised exercises state the contract even when grader migration is scheduled for
+  chapter entry. Stale graders are not presented as proof of the revised contract;
+  amendments and comparison-assisted corrections are accurately recorded.
 - Quoted student questions and answers are faithful, corrected where necessary,
   and free of secrets or private solution details.
 

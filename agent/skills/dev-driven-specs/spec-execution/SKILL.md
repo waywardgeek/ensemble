@@ -17,13 +17,27 @@ understanding across chapters; do not create a fresh builder or orchestration
 process for each chapter. Follow the agreed scope and keep the human/orchestrator
 informed about consequential choices, failures, and evidence.
 
+## Builder and orchestrator responsibilities
+
+This skill governs the implementation builder. `knowledge-patch` governs the
+maintainer/orchestrator when absorbing spec-debt and supervising reconstruction.
+Keep the same builder and solution across the authorized range. The orchestrator
+owns teaching and public grader amendments; the builder owns candidate code.
+Do not quietly combine those roles and call the result independent reconstruction.
+Direct maintenance or self-directed execution can be useful, but report its actual
+access and assistance rather than claim an isolated trial.
+
 ## Establish scope and access
 
 Agree on the specification version, chapter/range, starting code, solution workspace,
 grader entry points, resources, and authority. Preserve the previous implementation
 and unrelated work. Before re-execution, read the crossover teaching and ensure its
-accepted lessons are incorporated into the relevant construction requirements;
+accepted lessons are incorporated into the relevant construction chapters and
+exercises. Historical fix-it instructions must not require rebuilding a known
+mistake. Existing graders can be aligned by the orchestrator at chapter entry;
 ask about missing or conflicting corrections rather than inventing a redesign.
+Agree whether old-implementation comparison and correction are part of the assigned
+completion boundary. They are not an automatic extra gate after final success.
 
 You may inspect grader source, flags, fixtures, input snippets, expected outputs,
 and comparison rules. You may read your own solution and authorized prerequisite
@@ -35,6 +49,20 @@ The orchestrator may consult an existing solution for clarification, but that do
 not authorize you to inspect it or receive a replacement implementation. Ask the
 orchestrator questions whenever requirements, diagnostics, or test expectations
 are unclear. Record assistance accurately.
+
+## Enter a chapter with aligned graders
+
+During reconstruction after knowledge absorption, the orchestrator may defer grader
+migration until this chapter. Before implementing its revised contract, obtain the
+aligned public graders, applicable retained inventory, comparison rules and exact
+input revision. Earlier grader results do not certify a changed contract. This
+allows just-in-time preparation, not silent omission of required checks.
+
+When a grader is amended during execution, preserve the old result and reason,
+finish or stop affected live campaigns explicitly before changing their inputs,
+and rerun the affected checks against the new revision. Report whether a failure
+was in the candidate, teaching, grader or setup. Do not edit the grader yourself or
+infer a new requirement from an unexplained expectation.
 
 ## Build the real increment
 
@@ -95,16 +123,26 @@ retained checks, report results and teaching feedback, and let the human decide
 whether to advance. A passing student is not automatically rerun after prose polish.
 
 During a separately authorized whole-book execution, continue to the next chapter
-when its requirements are met. Routine progress reports do not require a stop.
+when its requirements and any agreed pre-completion comparison are met. Routine progress reports do not require a stop.
 A separate-context [code reviewer](../codebook-code-reviewer/SKILL.md) may be called
 once when useful and authorized; incorporate feedback without a reviewer loop.
 Ask when ambiguity, a design/scope change, missing authority, or resource limits
 require a decision. A new attempt does not reset budgets or permissions.
 
 An explicitly authorized older-solution comparison belongs to the orchestrator.
-The orchestrator can turn accepted ideas into revised chapters and graders and
-request a new execution within the human's authority. Do not copy the old solution
-or silently blend its code into your independent result.
+In a planned reconstruction-with-comparison, initial required passes are followed by
+comparison before chapter completion. The orchestrator identifies unintended losses
+of required behavior, architecture, cleanup, usability or measured resource goals,
+updates teaching/graders where justified, and supplies requirements and reasons,
+not old source or a worked repair. You implement corrections and rerun affected and
+required cumulative checks. Record assistance and initial versus corrected results.
+Old code is not automatically correct, and differences need not be removed merely
+to match it. Ask about new obligations or consequential contract changes.
+
+Do not inspect or copy the old solution, receive a replacement patch, or launch a
+reviewer campaign yourself. Once the agreed successful boundary has been reached,
+new comparison or rerun work requires discussion with the human. No indefinite
+post-success improvement loop is implied.
 
 ## Preserve continuity and finish
 
@@ -124,8 +162,11 @@ those changes within the granted scope. Every crossover fix must appear in prose
 what failed, why or what remains uncertain, what changed and why, and what was
 actually checked. Record it while working, not as invented history afterward.
 
-Before another book execution, incorporate those lessons into the appropriate
-construction chapters, exercises, and graders. Preserve a useful experience record,
-but do not leave the next builder to reverse-engineer a patch list. Human acceptance
-and installation remain separate decisions. During orchestrated execution, you
-remain the implementation editor; the orchestrator does not patch your solution.
+Record pending redistribution as spec-debt rather than requiring every maintenance
+fix to rebuild all earlier stages immediately. Before another book execution, the
+orchestrator absorbs the lessons into the appropriate construction chapters and
+exercises. Graders may be aligned at each chapter entry, before its implementation
+is accepted. Preserve a useful experience record, but do not leave the next builder
+to reverse-engineer a patch list. Human acceptance, candidate promotion and
+installation remain separate decisions. During orchestrated execution, you remain
+the implementation editor; the orchestrator does not patch your solution.

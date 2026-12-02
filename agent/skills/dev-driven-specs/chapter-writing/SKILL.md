@@ -20,6 +20,16 @@ fresh student reproduce the work without seeing an existing solution. Keep the
 human informed while decisions can still be steered; do not hide the learning in
 workers or replace engineering with a plausible outline.
 
+## Choose authoring or maintenance deliberately
+
+This skill develops a new increment and proves its teaching through a fresh student.
+For upgrades to an existing canonical system, use `knowledge-patch` to capture
+current-system fixes and spec-debt without forcing an immediate rewrite of every
+chapter boundary. For reconstruction after absorption, teaching and exercises are
+revised first; the orchestrator aligns existing graders at each chapter's entry.
+That deferred migration does not replace the graders developed alongside a new
+reference increment here, or the regression checks needed for a current-system fix.
+
 ## 1. Agree on the next useful increment
 
 Ask what to build next, inspect the starting code and relevant earlier teaching,
@@ -266,7 +276,14 @@ incorporate feedback and clarification notes into the teaching and report the
 actual result. Clarification-assisted success is useful success, not unassisted
 proof that the original text was complete.
 
-**Never rerun a passing student without discussing it with the human.** Do not invent
+**Never rerun a passing student without discussing it with the human.**
+A separately authorized reconstruction-with-comparison plan may include an initial
+pass, comparison, and correction/regrading before final completion. Establish that
+boundary before launch using `knowledge-patch`; do not retrofit it onto a successful
+ordinary trial. The orchestrator returns requirements and reasons, never an old
+solution patch, and the builder retains implementation ownership.
+
+For ordinary chapter trials: Do not invent
 new gates or reviewer campaigns after success. If the human explicitly instructs
 comparison with an older solution, the orchestrator may identify its better ideas,
 incorporate accepted lessons into chapter prose and graders, and organize the
@@ -308,8 +325,18 @@ publication, installation or restart; explicit restrictions still take priority.
 Include a crossover chapter for human use after book execution. Every fix must be
 explained there: observed problem, cause or uncertainty, correction and reason, and
 actual checks. Code changes, private notes, and a passing test alone are not enough.
-Before the next execution, integrate each lesson into the construction chapters,
-exercises, and graders that should have prevented it; record where it went.
+A substantial architectural correction may use a fix-it chapter. These are useful
+staging records of demonstrated learning, not mistakes the next builder must repeat.
+
+A verified current-source fix may precede redistribution of its teaching. Record
+that state as spec-debt, linking the accepted implementation and regression evidence
+to the pending lesson. Use `knowledge-patch` to manage it without compulsory immediate
+reconstruction of all historical stages. Before the next execution, absorb each
+lesson into the relevant construction chapters and exercises and remove superseded
+active instructions; retain the historical explanation and destination links.
+Existing graders may be migrated just in time at each chapter entry under the
+orchestrator's authority, with public contracts and reasons for amendments. Do not
+claim stale graders certify revised requirements.
 
 During an orchestrated reconstruction or trial, the student/builder still owns
 implementation edits. Any return to direct pair-programming must be an explicit
