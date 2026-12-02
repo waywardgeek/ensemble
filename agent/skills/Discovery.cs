@@ -2,6 +2,33 @@ namespace Ensemble;
 
 public sealed partial class Skills
 {
+    private partial Dictionary<string, SkillDefinition> ReadCatalog(Agent owner)
+    {
+        var candidate = new Dictionary<string, SkillDefinition>(StringComparer.Ordinal);
+        // A draft manual is not a reason to stop unrelated work. Keep the strict
+        // parser, but isolate individual file failures at the catalog boundary.
+        // Required activation closures still validate before granting anything.
+        foreach (string path in Directory.GetFiles(sourceDirectory, "SKILL.md", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+        {
+            SkillDefinition definition;
+            try
+            {
+                definition = Parse(File.ReadAllText(path), path);
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                owner.Parent().Log($"skills: skipped unreadable or invalid manual {path}: {error.Message}");
+                continue;
+            }
+            if (!candidate.TryAdd(definition.Name, definition))
+            {
+                throw new InvalidDataException("Duplicate skill: " + definition.Name);
+            }
+        }
+        return candidate;
+    }
+
     // Called at actor admission boundaries, never by historical request rendering.
     // The configured directory is host-selected executable configuration, not a
     // workspace search path. Discovery itself grants no tools or MCP connections.
@@ -12,16 +39,7 @@ public sealed partial class Skills
             ObjectDisposedException.ThrowIf(destroyed, this);
             if (Parent().Configuration().SandboxRoot.Length != 0) return;
 
-            var candidate = new Dictionary<string, SkillDefinition>(StringComparer.Ordinal);
-            foreach (string path in Directory.GetFiles(sourceDirectory, "SKILL.md", SearchOption.AllDirectories)
-                         .Order(StringComparer.Ordinal))
-            {
-                var definition = Parse(File.ReadAllText(path), path);
-                if (!candidate.TryAdd(definition.Name, definition))
-                {
-                    throw new InvalidDataException("Duplicate skill: " + definition.Name);
-                }
-            }
+            var candidate = ReadCatalog(Parent());
             // Even pending manuals remain retained until compaction. Preserve
             // their template relationships as well as their recorded text.
             foreach (var skill in Active())

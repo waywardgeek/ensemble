@@ -15,7 +15,8 @@ internal static partial class ActorTests
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var app = new Application(TextWriter.Null);
+            var diagnostics = new StringWriter();
+            var app = new Application(diagnostics);
             try
             {
                 string frozenPrimary = "";
@@ -91,16 +92,27 @@ internal static partial class ActorTests
                         }
                     }
                 });
+                string malformed = Path.Combine(root, "draft");
+                Directory.CreateDirectory(malformed);
+                string malformedPath = Path.Combine(malformed, "SKILL.md");
+                File.WriteAllText(malformedPath,
+                    "---\nname: draft\ndepends: [coding, visible-reasoning]\n---\nDRAFT-MUST-NOT-BE-SENT");
                 var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
                     $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", deferredTools: deferred),
                     skillSpec: new SkillSpec(root, "root", new Dictionary<string, string> { ["WHO"] = "once" }));
                 frozenPrimary = agent.SkillManager()!.Active().Single(skill => skill.Primary).Body;
+                Check(!agent.SkillManager()!.LoadableSkills().Contains("draft"),
+                    "Malformed startup manual entered discovery");
+                Check(diagnostics.ToString().Contains(malformedPath), "Startup omitted bad manual diagnostic");
                 string late = Path.Combine(root, "late-discovery");
                 Directory.CreateDirectory(late);
                 File.WriteAllText(Path.Combine(late, "SKILL.md"),
                     "---\nname: late-discovery\ndescription: late discovery\ntype: loadable\n---\nLATE");
                 string answer = await agent.SendAsync("Make the file").WaitAsync(deadline.Token);
                 Check(answer == "skill task complete", "Reliable final reply changed");
+                Check(!agent.History().View().Dialogue.SelectMany(entry => entry.Parts)
+                    .OfType<SkillPart>().Any(part => part.Name == "draft"),
+                    "Malformed manual gained activation");
                 await server.WaitAsync(deadline.Token);
                 var discovered = agent.History().Events().Where(value => value.Kind == EventKind.ToolReturned)
                     .Single(result => result.CallID == "load-1");

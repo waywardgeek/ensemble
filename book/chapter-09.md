@@ -192,7 +192,10 @@ errors. Quoted scalars, flow arrays, and multiline YAML values are not part of
 the contract. The first closing `---` ends front matter; later separators remain
 literal body text. Empty lines and comment lines in front matter are ignored.
 
-Catalog syntax is checked at construction. Activation validates the chosen
+Catalog syntax is checked at construction. An unreadable or malformed individual
+manual is logged with its path and cause and omitted from discovery; a draft skill
+must not disable unrelated conversation. The parser itself remains strict.
+Activation validates the chosen
 closure: missing dependencies, cycles, wrong primary placement, invalid offered
 names/types, or unknown handlers refuse the operation. Only `loadable`-typed
 manuals can be requested independently; a dependency loads through its owner.
@@ -200,8 +203,9 @@ manuals can be requested independently; a dependency loads through its owner.
 ### Discovery is not activation
 
 An unrestricted Agent refreshes the host-selected skill directory before a new
-model request and before loading. Parse a complete candidate catalog, rejecting
-malformed files and duplicate names before replacing anything. Preserve both the
+model request and before loading. Parse a complete candidate catalog, logging and
+skipping malformed files. Duplicate names still refuse the candidate rather than
+choosing authority by filesystem order. Preserve both the
 recorded text and template relationships of active manuals, including pending
 unloads. An edited or deleted file cannot silently rewrite an activation.
 
@@ -421,7 +425,9 @@ small primary `read_file` and an offered writer skill `write_file`, with a
 
 Add a valid skill after unrestricted Agent construction: its description must
 appear in the next actual provider request, and ordinary dispatch must load it.
-Test malformed and duplicate catalog refusal followed by recovery, unchanged
+Test startup and actual provider requests with a malformed unrelated manual:
+diagnostics identify it, discovery excludes it, and valid skills still work.
+Test duplicate catalog refusal followed by recovery, unchanged
 active manuals after source edits, and sandbox graph authorization through an
 inactive intermediate manual. An unrelated sandbox skill must refuse. These
 current discovery checks extend the preserved endpoint; its historical grader

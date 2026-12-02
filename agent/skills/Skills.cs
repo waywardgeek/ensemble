@@ -12,24 +12,13 @@ public sealed partial class Skills
         sourceDirectory = Path.GetFullPath(specification.Directory);
         primaryName = specification.Primary;
         startupSkills = specification.StartupSkills?.ToImmutableArray() ?? [];
-        definitions = new Dictionary<string, SkillDefinition>(StringComparer.Ordinal);
+        definitions = ReadCatalog(parent);
         variables = new Dictionary<string, string>(StringComparer.Ordinal);
         if (specification.Variables is not null)
         {
             foreach (var (name, value) in specification.Variables)
             {
                 RegisterVariable(name, value);
-            }
-        }
-        // Sorting makes diagnostics and duplicate detection reproducible. A host
-        // chooses one root; no implicit home-directory or environment fallback.
-        foreach (string path in Directory.GetFiles(sourceDirectory, "SKILL.md", SearchOption.AllDirectories)
-                     .Order(StringComparer.Ordinal))
-        {
-            var definition = Parse(File.ReadAllText(path), path);
-            if (!definitions.TryAdd(definition.Name, definition))
-            {
-                throw new InvalidDataException("Duplicate skill: " + definition.Name);
             }
         }
         if (!definitions.TryGetValue(specification.Primary, out var primary)

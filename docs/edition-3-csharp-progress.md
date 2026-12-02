@@ -1,3 +1,23 @@
+# Current repair: malformed skill isolation; core recovery pending
+
+On December 2, Cadence stopped replying and then refused startup after a newly
+written `knowledge-patch` manual used unsupported flow-array dependencies and
+omitted its required type. The installed parser reproduced the failure; GUI
+turn-ended records identify the same cause. Corrected that manual's metadata.
+
+Catalog construction and unrestricted refresh now log and skip individual
+malformed/unreadable manuals while preserving active instruction snapshots.
+Eight skill regression groups pass, including actual fake-provider exchanges
+with a malformed manual present at startup and request admission. The broader
+native run reports 406 passed and one search-evidence line-bound failure; that
+same failure reproduces against the unchanged installed core. Chapter 9 records
+the changed isolation contract. No binaries installed or host restarted.
+
+Bill requires core-skill failure to leave Ensemble usable for repairing itself.
+That extension remains unfinished: the proposed bundled minimal repair skill
+versus diagnostics-only GUI recovery is awaiting clarification. Required startup
+closures and duplicate catalog names still refuse in this intermediate source.
+
 # Current boundary: editorial integration and print proportion
 
 The authorized editorial pass clarified current contracts, integrated prerequisite

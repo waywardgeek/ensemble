@@ -134,6 +134,7 @@ public sealed partial class Skills
     // Sandbox authorization follows both edge kinds from the selected primary.
     private partial HashSet<string> AuthorizedSkills();
     private partial void RefreshCatalog();
+    private partial Dictionary<string, SkillDefinition> ReadCatalog(Agent owner);
     internal partial string DiscoveryInstruction();
     private partial ImmutableArray<string> Available(IEnumerable<string> activeNames);
     private partial string Render(string body, IEnumerable<string> tools, IEnumerable<string> available,

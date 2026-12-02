@@ -135,7 +135,8 @@ internal static class SkillTests
     public static async Task LiveDiscovery()
     {
         string root = Fixture();
-        var app = new Application(TextWriter.Null);
+        var diagnostics = new StringWriter();
+        var app = new Application(diagnostics);
         try
         {
             var agent = new Agent(app,
@@ -172,8 +173,12 @@ internal static class SkillTests
                 "Failed refresh changed catalog or grants");
             Directory.Delete(duplicate, true);
             File.WriteAllText(path, "invalid skill file");
-            Check((await agent.DispatchAsync(Call("load_skill", new { name = "editing" }))).IsError,
-                "Malformed catalog was accepted");
+            Check(!(await agent.DispatchAsync(Call("load_skill", new { name = "editing" }))).IsError,
+                "Malformed unrelated manual blocked loading");
+            Check(manager.Active().Single(skill => skill.Name == "late").Body == "LATE-ORIGINAL",
+                "Malformed source revoked an active manual");
+            Check(diagnostics.ToString().Contains(path) && diagnostics.ToString().Contains("Expected opening frontmatter"),
+                "Skipped manual diagnostic omitted its path or cause");
             File.WriteAllText(path, text);
             Check(!(await agent.DispatchAsync(Call("load_skill", new { name = "editing" }))).IsError,
                 "Correcting the catalog did not recover loading");
