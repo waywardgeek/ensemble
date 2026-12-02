@@ -8349,7 +8349,10 @@ errors. Quoted scalars, flow arrays, and multiline YAML values are not part of
 the contract. The first closing `---` ends front matter; later separators remain
 literal body text. Empty lines and comment lines in front matter are ignored.
 
-Catalog syntax is checked at construction. Activation validates the chosen
+Catalog syntax is checked at construction. An unreadable or malformed individual
+manual is logged with its path and cause and omitted from discovery; a draft skill
+must not disable unrelated conversation. The parser itself remains strict.
+Activation validates the chosen
 closure: missing dependencies, cycles, wrong primary placement, invalid offered
 names/types, or unknown handlers refuse the operation. Only `loadable`-typed
 manuals can be requested independently; a dependency loads through its owner.
@@ -8357,8 +8360,9 @@ manuals can be requested independently; a dependency loads through its owner.
 ### Discovery is not activation
 
 An unrestricted Agent refreshes the host-selected skill directory before a new
-model request and before loading. Parse a complete candidate catalog, rejecting
-malformed files and duplicate names before replacing anything. Preserve both the
+model request and before loading. Parse a complete candidate catalog, logging and
+skipping malformed files. Duplicate names still refuse the candidate rather than
+choosing authority by filesystem order. Preserve both the
 recorded text and template relationships of active manuals, including pending
 unloads. An edited or deleted file cannot silently rewrite an activation.
 
@@ -8578,7 +8582,9 @@ small primary `read_file` and an offered writer skill `write_file`, with a
 
 Add a valid skill after unrestricted Agent construction: its description must
 appear in the next actual provider request, and ordinary dispatch must load it.
-Test malformed and duplicate catalog refusal followed by recovery, unchanged
+Test startup and actual provider requests with a malformed unrelated manual:
+diagnostics identify it, discovery excludes it, and valid skills still work.
+Test duplicate catalog refusal followed by recovery, unchanged
 active manuals after source edits, and sandbox graph authorization through an
 inactive intermediate manual. An unrelated sandbox skill must refuse. These
 current discovery checks extend the preserved endpoint; its historical grader
@@ -22814,6 +22820,63 @@ claim a fresh full reconstruction passed. Frozen edition archives are unchanged.
 The lesson is that a retained Job output is evidence of what its tool produced,
 not necessarily a copy of what the tool inspected. A contract change must reach
 the published gate and its default-path fixtures, not just the runtime tests.
+
+
+### A malformed optional skill must not disable its own repair
+
+While updating the codebook workflow skills, Cadence introduced a malformed
+`knowledge-patch` manual: its header omitted `type: loadable` and used
+`depends: [coding, visible-reasoning]` instead of the supported whitespace-separated
+`depends: coding visible-reasoning`. The author assumed general YAML syntax
+rather than validating the actual skill grammar. Catalog discovery parsed every
+manual before admitting an ordinary request; one parsing exception escaped that
+pass and prevented unrelated conversation. Bill had to use Codex to repair
+Ensemble. An editable extension had disabled the interaction needed to repair it.
+
+Codex's correction centralizes catalog reading in `ReadCatalog`. Discovery and
+initial activation use the same reader. A malformed or unreadable individual
+manual is diagnosed and excluded from the discovered catalog rather than aborting
+the whole pass. The parser remains strict: invalid declarations do not acquire
+instructions or tools. Previously active skills retain their admitted snapshots,
+including their instruction bodies; editing a file does not silently replace an
+active manual. Working skills remain discoverable and loadable, allowing an
+Agent with appropriate existing grants to inspect and repair the bad file.
+
+This is fault isolation, not permission fallback. Duplicate skill names and
+missing required startup dependencies still refuse activation. The repair does
+not invent a privileged recovery skill, bypass dependency validation, or grant
+file access merely because something failed. Recovery from a broken required
+startup skill remains a separate design problem. Nor does saving a corrected
+manual prove that its instructions have been activated in a live conversation.
+
+In the next edition, teach this boundary when Chapter 9 first constructs skill
+discovery, not as a later rescue patch. Separate strict parsing of one manual
+from catalog enumeration, handle individual file failures at that boundary, and
+preserve actionable diagnostics without invalidating unrelated entries. Use the
+same catalog reader for startup and live discovery so their behavior cannot
+drift. Validate authored headers with the actual host grammar before placing
+them in the live skills directory; matching two copies of an invalid file is not
+validation.
+
+Introduce regression exercises alongside that construction: start an otherwise
+valid Agent with a malformed unrelated manual present; introduce a malformed
+manual during a live session; verify diagnostics and exclusion of that manual;
+load an unrelated working skill; and verify that an already-active manual keeps
+its original body. Retain negative checks for required dependencies and duplicate
+names rather than weakening them to make recovery appear universal.
+
+The repair and regression tests are committed as `5a477c14`. Cadence verified all
+eight focused skill-test groups from the repository root. An initial invocation
+from `agent/` failed three existing path-dependent tests because it resolved
+`agent/Skills` from the wrong working directory; the corrected invocation passed.
+This evidence is not a full application-suite run or a fresh reconstruction, and
+Cadence did not install or restart Ensemble. Chapter 9 already contains the
+fault-isolation rule; this crossover record preserves the incident, its cause,
+and the remaining recovery boundary for the next execution.
+
+The lesson is that editable extensions must fail individually while preserving
+unrelated working capabilities. Strict validation and repairability reinforce
+each other when the failure boundary is chosen correctly.
 
 ---
 
