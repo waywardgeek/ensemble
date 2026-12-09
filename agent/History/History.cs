@@ -263,6 +263,20 @@ public sealed partial class History
                 dialogue = HandoffDialogue(dialogue, value);
                 break;
             case EventKind.SkillLoaded:
+                // Reload replaces retained pending instructions in the current
+                // projection; the earlier activation/unload events stay immutable.
+                var loadedNames = value.Parts.OfType<SkillPart>().Select(skill => skill.Name).ToHashSet(StringComparer.Ordinal);
+                var retainedEntries = new List<Entry>();
+                foreach (var entry in dialogue)
+                {
+                    var retainedParts = entry.Parts.Where(part => part is not SkillPart skill || !loadedNames.Contains(skill.Name)).ToImmutableArray();
+                    if (!retainedParts.IsEmpty)
+                    {
+                        retainedEntries.Add(new Entry(entry.Seq, entry.Actor,
+                            retainedParts, entry.ResponseID, entry.PartIDs, entry.Time, entry.ObservationDuration));
+                    }
+                }
+                dialogue = retainedEntries;
                 dialogue.Add(new Entry(value.Seq, Actor.System, value.Parts, time: value.Time));
                 break;
             case EventKind.MessageReceived:

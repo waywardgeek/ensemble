@@ -70,6 +70,8 @@ public sealed partial class Skills
     private readonly Dictionary<string, string> mcpCredentials = new(StringComparer.Ordinal);
     // Connections have two strong owners: this skill manager and the MCP manager.
     private readonly List<McpClient> clients = [];
+    // Prepared authority exists only during synchronous actor-owned installation.
+    private SkillActivation? committingActivation;
     public partial ImmutableArray<McpClient> Clients();
     public partial void AddClient(McpClient child);
     public partial void RemoveClient(McpClient child);

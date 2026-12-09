@@ -407,6 +407,7 @@
   - [Field notes from the first working Cadence crossover](#field-notes-from-the-first-working-cadence-crossover)
   - [Integration lessons returned to their construction points](#integration-lessons-returned-to-their-construction-points)
   - [Long conversations exposed costs that demos missed](#long-conversations-exposed-costs-that-demos-missed)
+  - [Immediate reload after skill revocation](#immediate-reload-after-skill-revocation)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -8362,9 +8363,12 @@ manuals can be requested independently; a dependency loads through its owner.
 An unrestricted Agent refreshes the host-selected skill directory before a new
 model request and before loading. Parse a complete candidate catalog, logging and
 skipping malformed files. Duplicate names still refuse the candidate rather than
-choosing authority by filesystem order. Preserve both the
-recorded text and template relationships of active manuals, including pending
-unloads. An edited or deleted file cannot silently rewrite an activation.
+choosing authority by filesystem order. Preserve the template relationships of
+nonpending active manuals. Recorded instruction text remains immutable even for
+pending unloads, but a pending manual no longer pins its package definition:
+explicit reactivation resolves the currently discovered package. An edited or
+deleted file cannot silently rewrite an activation; it can change or refuse a
+subsequent load.
 
 A sandboxed Agent instead keeps its construction-time catalog. Its primary roots
 an authorization graph: follow both `depends` and `loadable-skills` transitively.
@@ -8410,12 +8414,20 @@ A successful load performs these steps on the Agent's actor:
 
 1. Refresh the catalog where permitted and require an eligible loadable name
    under the discovery and launch rules above. An already active name is an
-   idempotent success, including while pending unload.
+   idempotent success only while it is not pending unload. A pending name is
+   reloadable: resolve it and any pending dependencies again, render a fresh
+   snapshot, and publish the activation only after validation succeeds.
 2. Resolve dependencies first, checking the entire closure before publication.
 3. Calculate the prospective active names, grants, and discoverable manuals.
 4. Render all new bodies against that prospective snapshot.
 5. Append **one** `SkillLoaded` event containing all new `SkillPart` values.
 6. Return a concise successful tool result naming the loaded manuals.
+
+When projecting `SkillLoaded`, replace retained same-name skill parts before
+adding the fresh parts. Keep unrelated parts and the immutable historical events.
+This cancels the pending marker without duplicating manuals; a later compaction
+must not remove the reactivated skill. Discovery must offer pending names for
+reload rather than hiding every name whose instructions are retained.
 
 History's append is durable before publication. A validation failure grants
 nothing. A persistence failure propagates as a real failure through the actor;
@@ -8980,6 +8992,19 @@ A GUI must listen before a browser-backed primary can connect. `RequiresBrowserS
 ### Unload and persistence
 
 Unloading closes the selected skill's clients, processes, and remote Tools immediately. The manual's pending-unload state remains under the earlier chapter's conversation policy; retaining a manual does not retain executable authority. Independently owned dependency connections are not destroyed merely because another skill used them.
+
+An immediate reload must follow preparation and commit again, not return
+“Already loaded” because the old manual remains. Resolve pending dependencies as
+new additions too. During the synchronous installation-and-publication portion of
+commit, the SkillManager may consult its owned prepared activation for installation
+authority: the old pending History correctly denies ordinary live grants, but must
+not prevent constructing the validated replacement Tools. Clear that commit
+context in `finally`, including rollback. No asynchronous work or dispatch may
+interleave inside this interval. Preparation failure leaves the old manual pending
+and publishes neither grants nor clients. Successful publication replaces the
+same-name manual in the current History projection without rewriting old events;
+subsequent compaction must see the fresh, nonpending activation.
+
 
 Chapter 10's saved configuration is documentary, not executable state. Shutdown may save a configuration projection after remote Tools have been removed. A later startup rebuilds connections and grants from current configuration and manuals; it does not resurrect a process or browser connection from saved tool JSON. Failed primary startup must not overwrite a previous good session save.
 
@@ -22877,6 +22902,44 @@ and the remaining recovery boundary for the next execution.
 The lesson is that editable extensions must fail individually while preserving
 unrelated working capabilities. Strict validation and repairability reinforce
 each other when the failure boundary is chosen correctly.
+
+## Immediate reload after skill revocation
+
+Bill reported that unloading and reloading a skill did not work. A live cycle
+reproduced it with both an instruction-only skill and a tool-bearing skill:
+unload reported revoked grants and stopped servers, but immediate reload returned
+“Already loaded.” Retained instruction text was being mistaken for live authority.
+
+The repair distinguishes the states throughout the lifecycle. Only nonpending
+activations suppress discovery and count as already loaded. Pending dependencies
+are prepared again, and pending packages can be rediscovered from their current
+files; the old recorded manual stays immutable. A successful `SkillLoaded` event
+replaces same-name skill parts in the current projection, preserving other parts
+and historical events. This avoids a stale pending snapshot or duplicate manual.
+
+MCP installation revealed a second failure after native grants were restored:
+the new client existed but its tool was unknown. Both installation checks queried
+the old pending grant state. The SkillManager now consults its owned prepared
+activation during synchronous installation and publication, then clears that
+context in `finally`. Ordinary dispatch still depends on committed authority.
+Failed preparation leaves the skill pending with no client or executable grant;
+it does not partially reactivate the package. Prospective tool discovery also
+excludes revoked activations so restored capabilities can be announced again.
+
+The retained native regression failed for the intended pending-discovery reason
+before the repair. It now exercises actual tool execution after reload, repeated
+load idempotence, a single projected manual, and dependency reactivation. The
+loopback HTTP regression checks failed preparation without partial authority,
+then successful reload and a real remote call, followed by another clean unload.
+The final candidate passes eight focused skill checks, three HTTP MCP checks,
+and nine separate MCP process/package checks. The final full native suite also
+passed: 407 checks, zero failures, with a clean process exit. No installation or
+host restart was done, and live acceptance of the repaired application remains
+separate.
+
+The construction rules are integrated into Chapters 9 and 11: immutable text,
+current discovery, and executable authority are related but distinct. Compaction
+is not a prerequisite for reactivating a deliberately revoked skill.
 
 ---
 

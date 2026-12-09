@@ -151,6 +151,19 @@ A GUI must listen before a browser-backed primary can connect. `RequiresBrowserS
 
 Unloading closes the selected skill's clients, processes, and remote Tools immediately. The manual's pending-unload state remains under the earlier chapter's conversation policy; retaining a manual does not retain executable authority. Independently owned dependency connections are not destroyed merely because another skill used them.
 
+An immediate reload must follow preparation and commit again, not return
+“Already loaded” because the old manual remains. Resolve pending dependencies as
+new additions too. During the synchronous installation-and-publication portion of
+commit, the SkillManager may consult its owned prepared activation for installation
+authority: the old pending History correctly denies ordinary live grants, but must
+not prevent constructing the validated replacement Tools. Clear that commit
+context in `finally`, including rollback. No asynchronous work or dispatch may
+interleave inside this interval. Preparation failure leaves the old manual pending
+and publishes neither grants nor clients. Successful publication replaces the
+same-name manual in the current History projection without rewriting old events;
+subsequent compaction must see the fresh, nonpending activation.
+
+
 Chapter 10's saved configuration is documentary, not executable state. Shutdown may save a configuration projection after remote Tools have been removed. A later startup rebuilds connections and grants from current configuration and manuals; it does not resurrect a process or browser connection from saved tool JSON. Failed primary startup must not overwrite a previous good session save.
 
 ## 5. Remote results remain structured

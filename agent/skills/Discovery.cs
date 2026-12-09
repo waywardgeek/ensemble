@@ -40,9 +40,10 @@ public sealed partial class Skills
             if (Parent().Configuration().SandboxRoot.Length != 0) return;
 
             var candidate = ReadCatalog(Parent());
-            // Even pending manuals remain retained until compaction. Preserve
-            // their template relationships as well as their recorded text.
-            foreach (var skill in Active())
+            // Active packages keep their templates and grants stable. Pending
+            // manuals retain their recorded text, but a new activation must use
+            // the current discovered package rather than the revoked template.
+            foreach (var skill in Active().Where(skill => !skill.Pending))
             {
                 if (definitions.TryGetValue(skill.Name, out var activeDefinition))
                 {

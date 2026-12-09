@@ -205,9 +205,12 @@ manuals can be requested independently; a dependency loads through its owner.
 An unrestricted Agent refreshes the host-selected skill directory before a new
 model request and before loading. Parse a complete candidate catalog, logging and
 skipping malformed files. Duplicate names still refuse the candidate rather than
-choosing authority by filesystem order. Preserve both the
-recorded text and template relationships of active manuals, including pending
-unloads. An edited or deleted file cannot silently rewrite an activation.
+choosing authority by filesystem order. Preserve the template relationships of
+nonpending active manuals. Recorded instruction text remains immutable even for
+pending unloads, but a pending manual no longer pins its package definition:
+explicit reactivation resolves the currently discovered package. An edited or
+deleted file cannot silently rewrite an activation; it can change or refuse a
+subsequent load.
 
 A sandboxed Agent instead keeps its construction-time catalog. Its primary roots
 an authorization graph: follow both `depends` and `loadable-skills` transitively.
@@ -253,12 +256,20 @@ A successful load performs these steps on the Agent's actor:
 
 1. Refresh the catalog where permitted and require an eligible loadable name
    under the discovery and launch rules above. An already active name is an
-   idempotent success, including while pending unload.
+   idempotent success only while it is not pending unload. A pending name is
+   reloadable: resolve it and any pending dependencies again, render a fresh
+   snapshot, and publish the activation only after validation succeeds.
 2. Resolve dependencies first, checking the entire closure before publication.
 3. Calculate the prospective active names, grants, and discoverable manuals.
 4. Render all new bodies against that prospective snapshot.
 5. Append **one** `SkillLoaded` event containing all new `SkillPart` values.
 6. Return a concise successful tool result naming the loaded manuals.
+
+When projecting `SkillLoaded`, replace retained same-name skill parts before
+adding the fresh parts. Keep unrelated parts and the immutable historical events.
+This cancels the pending marker without duplicating manuals; a later compaction
+must not remove the reactivated skill. Discovery must offer pending names for
+reload rather than hiding every name whose instructions are retained.
 
 History's append is durable before publication. A validation failure grants
 nothing. A persistence failure propagates as a real failure through the actor;

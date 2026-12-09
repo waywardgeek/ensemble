@@ -183,7 +183,7 @@ public sealed partial class Skills
     {
         var retained = Active();
         return Available(retained.Where(skill => !skill.Pending).Select(skill => skill.Name))
-            .Where(name => !retained.Any(skill => skill.Name == name)).ToImmutableArray();
+            .Where(name => !retained.Any(skill => skill.Name == name && !skill.Pending)).ToImmutableArray();
     }
 
     public partial bool Enabled(string tool)
@@ -255,7 +255,7 @@ public sealed partial class Skills
 
     private partial List<SkillDefinition> Resolve(string name, bool initial, IEnumerable<string>? preceding)
     {
-        var active = Active().Select(skill => skill.Name).ToHashSet(StringComparer.Ordinal);
+        var active = Active().Where(skill => !skill.Pending).Select(skill => skill.Name).ToHashSet(StringComparer.Ordinal);
         if (preceding is not null)
         {
             active.UnionWith(preceding);
@@ -393,7 +393,7 @@ public sealed partial class Skills
         var active = Active();
         if (call.Name == "load_skill")
         {
-            if (active.Any(skill => skill.Name == name))
+            if (active.Any(skill => skill.Name == name && !skill.Pending))
             {
                 message = "Already loaded: " + name;
             }

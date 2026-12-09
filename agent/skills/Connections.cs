@@ -45,10 +45,12 @@ public sealed partial class Skills
 
     internal partial bool Grants(string skill, string tool)
     {
+        var prepared = committingActivation?.Additions.FirstOrDefault(value => value.Name == skill);
+        var definition = prepared ?? definitions.GetValueOrDefault(skill);
         return Parent().Configuration().AllowsSkill(skill)
             && Parent().Configuration().AllowsTool(tool)
-            && !Pending(skill) && definitions.TryGetValue(skill, out var definition)
-            && definition.Tools.Contains(tool, StringComparer.Ordinal);
+            && (prepared is not null || !Pending(skill))
+            && definition is not null && definition.Tools.Contains(tool, StringComparer.Ordinal);
     }
 
     private partial async Task<ToolResultPart> StopClientsAsync(string name, ToolResultPart result)
@@ -172,7 +174,12 @@ public sealed partial class Skills
                 }
                 foreach (var definition in client.Catalog())
                 {
-                    if (!Grants(client.SkillName!, definition.Name))
+                    // Preparation validates its declaration without reviving
+                    // the pending skill's live authority.
+                    if (!activation.Additions.Any(skill => skill.Name == client.SkillName
+                            && skill.Tools.Contains(definition.Name, StringComparer.Ordinal))
+                        || !agent.Configuration().AllowsSkill(client.SkillName!)
+                        || !agent.Configuration().AllowsTool(definition.Name))
                     {
                         continue; // Discovery is not a capability grant.
                     }
@@ -195,7 +202,7 @@ public sealed partial class Skills
                 }
             }
 
-            var active = Active();
+            var active = Active().Where(skill => !skill.Pending).ToImmutableArray();
             var prospectiveNames = active.Select(skill => skill.Name)
                 .Concat(activation.Additions.Select(skill => skill.Name));
             var prospectiveTools = active.SelectMany(skill => skill.Tools)
@@ -214,6 +221,8 @@ public sealed partial class Skills
                 manuals.Add(new SkillPart(skill.Name, body, grants, primary));
             }
             var parts = manuals.ToImmutable();
+            if (committingActivation is not null) throw new InvalidOperationException("Skill activation commit is already in progress");
+            committingActivation = activation;
             try
             {
                 foreach (var client in activation.Clients)
@@ -234,6 +243,10 @@ public sealed partial class Skills
                     }
                 }
                 throw;
+            }
+            finally
+            {
+                committingActivation = null;
             }
             var previous = active.SelectMany(skill => skill.Tools).ToHashSet(StringComparer.Ordinal);
             var discovered = parts.SelectMany(skill => skill.Tools).Where(tool => !previous.Contains(tool) && !agent.IsAutomaticTool(tool));

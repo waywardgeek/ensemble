@@ -265,6 +265,22 @@ static partial class McpTests
             var refused = await agent.DispatchAsync(new ToolCallPart("after-unload", agent.Configuration().Target(), "remote_echo", J("{}")));
             Check(refused.IsError && peer.Count == before, "Unloaded tool reached HTTP");
             Check(agent.SkillManager()!.Active().Any(skill => skill.Name == "web" && skill.Pending), "Unload removed recorded manual prematurely");
+            string webPath = Path.Combine(directory, "web", "SKILL.md");
+            string validWeb = File.ReadAllText(webPath);
+            File.WriteAllText(webPath, validWeb.Replace("remote_echo", "missing_reload_tool", StringComparison.Ordinal));
+            var failedReload = await agent.DispatchAsync(SkillCall(agent, "load_skill", "web")).WaitAsync(TimeSpan.FromSeconds(10));
+            Check(failedReload.IsError && agent.SkillManager()!.Pending("web") && !agent.ToolEnabled("remote_echo")
+                && agent.Mcp()!.Clients().IsEmpty, "Failed reload changed pending authority or retained a client: " + JsonCodec.Text(failedReload.Parts));
+            File.WriteAllText(webPath, validWeb);
+            var reloaded = await agent.DispatchAsync(SkillCall(agent, "load_skill", "web")).WaitAsync(TimeSpan.FromSeconds(10));
+            Check(!reloaded.IsError && agent.ToolEnabled("remote_echo") && agent.Mcp()!.Clients().Length == 1,
+                "Reload did not restore HTTP authority/client: " + JsonCodec.Text(reloaded.Parts));
+            Check(agent.SkillManager()!.Active().Count(skill => skill.Name == "web") == 1 && !agent.SkillManager()!.Pending("web"),
+                "Reload left duplicate or pending HTTP instructions");
+            var afterReload = await agent.DispatchAsync(new ToolCallPart("after-reload", agent.Configuration().Target(), "remote_echo", J("{}")));
+            Check(!afterReload.IsError && peer.Count > before, "Reloaded remote tool did not reach HTTP: " + JsonCodec.Text(afterReload.Parts));
+            await agent.DispatchAsync(SkillCall(agent, "unload_skill", "web"));
+            Check(!agent.ToolEnabled("remote_echo") && agent.Mcp()!.Clients().IsEmpty, "Second unload retained HTTP resources");
         }
         finally { root.Destroy(); }
         var missingLog = new StringWriter();

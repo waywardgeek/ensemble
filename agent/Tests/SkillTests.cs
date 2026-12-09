@@ -78,6 +78,23 @@ internal static class SkillTests
             Check(!written.IsError && File.ReadAllText(target) == "yes", "Enabled real tool did not execute");
             var unload = await agent.DispatchAsync(Call("unload_skill", new { name = "editing" }));
             Check(!unload.IsError && manager.Pending("editing") && !agent.ToolEnabled("write_file"), "Pending unload retained capability");
+            Check(manager.LoadableSkills().Contains("editing"), "Pending skill was not offered for reload");
+            var reloaded = await agent.DispatchAsync(Call("load_skill", new { name = "editing" }));
+            Check(!reloaded.IsError, "Pending skill reload failed");
+            Check(!manager.Pending("editing") && agent.ToolEnabled("write_file"), "Reload did not restore grants");
+            Check(manager.Active().Count(skill => skill.Name == "editing") == 1, "Reload duplicated instructions");
+            var rewritten = await agent.DispatchAsync(Call("write_file", new { path = target, content = "again", overwrite = true }));
+            Check(!rewritten.IsError && File.ReadAllText(target) == "again", "Reloaded tool did not execute");
+            activated = agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded);
+            await agent.DispatchAsync(Call("load_skill", new { name = "editing" }));
+            Check(agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded) == activated, "Repeated reload duplicated activation");
+            await agent.DispatchAsync(Call("unload_skill", new { name = "editing" }));
+            await agent.DispatchAsync(Call("unload_skill", new { name = "helper" }));
+            Check(!agent.ToolEnabled("list_directory"), "Pending dependency retained grants");
+            var closureReload = await agent.DispatchAsync(Call("load_skill", new { name = "editing" }));
+            Check(!closureReload.IsError && agent.ToolEnabled("write_file") && agent.ToolEnabled("list_directory"),
+                "Reload did not reactivate its pending dependency");
+            Check(manager.Active().Length == 3 && !manager.Pending("helper"), "Reload left duplicate or pending dependency instructions");
             Check((await agent.DispatchAsync(Call("unload_skill", new { name = "root" }))).IsError, "Primary unload accepted");
             var other = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1"),
                 skillSpec: new SkillSpec(root, "root"));

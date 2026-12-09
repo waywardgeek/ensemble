@@ -2086,3 +2086,41 @@ and the remaining recovery boundary for the next execution.
 The lesson is that editable extensions must fail individually while preserving
 unrelated working capabilities. Strict validation and repairability reinforce
 each other when the failure boundary is chosen correctly.
+
+## Immediate reload after skill revocation
+
+Bill reported that unloading and reloading a skill did not work. A live cycle
+reproduced it with both an instruction-only skill and a tool-bearing skill:
+unload reported revoked grants and stopped servers, but immediate reload returned
+“Already loaded.” Retained instruction text was being mistaken for live authority.
+
+The repair distinguishes the states throughout the lifecycle. Only nonpending
+activations suppress discovery and count as already loaded. Pending dependencies
+are prepared again, and pending packages can be rediscovered from their current
+files; the old recorded manual stays immutable. A successful `SkillLoaded` event
+replaces same-name skill parts in the current projection, preserving other parts
+and historical events. This avoids a stale pending snapshot or duplicate manual.
+
+MCP installation revealed a second failure after native grants were restored:
+the new client existed but its tool was unknown. Both installation checks queried
+the old pending grant state. The SkillManager now consults its owned prepared
+activation during synchronous installation and publication, then clears that
+context in `finally`. Ordinary dispatch still depends on committed authority.
+Failed preparation leaves the skill pending with no client or executable grant;
+it does not partially reactivate the package. Prospective tool discovery also
+excludes revoked activations so restored capabilities can be announced again.
+
+The retained native regression failed for the intended pending-discovery reason
+before the repair. It now exercises actual tool execution after reload, repeated
+load idempotence, a single projected manual, and dependency reactivation. The
+loopback HTTP regression checks failed preparation without partial authority,
+then successful reload and a real remote call, followed by another clean unload.
+The final candidate passes eight focused skill checks, three HTTP MCP checks,
+and nine separate MCP process/package checks. The final full native suite also
+passed: 407 checks, zero failures, with a clean process exit. No installation or
+host restart was done, and live acceptance of the repaired application remains
+separate.
+
+The construction rules are integrated into Chapters 9 and 11: immutable text,
+current discovery, and executable authority are related but distinct. Compaction
+is not a prerequisite for reactivating a deliberately revoked skill.
