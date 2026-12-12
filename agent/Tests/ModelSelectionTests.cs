@@ -94,7 +94,7 @@ internal static partial class MeterTests
                 "returning to priced selection never prices earlier unknown work");
             int events = agent.History().Events().Length;
             Configuration current = agent.Configuration();
-            foreach (string invalid in new[] { "", "   ", "gpt-6-astra" })
+            foreach (string invalid in new[] { "", "   ", "gpt-6.3-astra" })
             {
                 try
                 {
@@ -132,6 +132,11 @@ internal static partial class MeterTests
 
     public static async Task DirectSendSelection()
     {
+        Check(new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1", "", stubsToolResults: true).StubsToolResults,
+            "Opus 5 retains ephemera-dependent result stubbing");
+        foreach (string name in new[] { "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-future-99" })
+            Check(!new Configuration(Vendor.Anthropic, name, "http://127.0.0.1:1", "", stubsToolResults: true).StubsToolResults,
+                $"{name} cannot enable ephemera-dependent result stubbing");
         using var listener = Listen();
         var app = new Application(TextWriter.Null);
         try
@@ -175,15 +180,39 @@ internal static partial class MeterTests
             Check(Engine.LookupModel(Vendor.Gemini, "gemini-2.5-flash", out var gemini)
                 && gemini.Media == (Media.Image | Media.Audio | Media.Video | Media.Document)
                 && gemini.Stream, "Gemini row retained");
-            var reasoning = new Configuration(Vendor.OpenAI, "gpt-6-astra", listener.Prefixes.Single(),
+            foreach (var (vendor, model) in new[]
+            {
+                (Vendor.Anthropic, "claude-opus-5"), (Vendor.Gemini, "gemini-3.8-flash")
+            })
+                Check(Engine.LookupModel(vendor, model, out var verified) && verified.Stream,
+                    $"verified picker model {model} retains incremental streaming");
+            Check(Engine.LookupModel(Vendor.OpenAI, "gpt-6.3-astra", out var astra)
+                && astra.Stream && astra.ResponsesOnly && astra.ContextWindow == 1_050_000
+                && astra.Media == Media.Image && astra.ReasoningEfforts.Contains("max"),
+                "Astra 6.3 documented capabilities");
+            Check(Engine.LookupModel(Vendor.Gemini, "gemini-4-carbon", out var carbon)
+                && carbon.Stream && carbon.ContextWindow == 1_048_576
+                && carbon.Media.HasFlag(Media.Image) && !carbon.FunctionResponseImages,
+                "Carbon input support does not imply tool-image support");
+            foreach (string id in new[] { "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" })
+                Check(Engine.LookupModel(Vendor.Anthropic, id, out var features)
+                    && features.Stream && !features.Ephemera && features.Media == Media.None,
+                    $"New Anthropic model {id} advertises verified text streaming without ephemera");
+            var previous = new Configuration(Vendor.OpenAI, "gpt-6-astra", listener.Prefixes.Single());
+            Check(Engine.ModelChoices(previous).First() == "gpt-6-astra"
+                && Engine.ModelChoices(previous).Contains("gpt-6.3-astra"),
+                "refresh preserves an existing Astra selection");
+            var reasoning = new Configuration(Vendor.OpenAI, "gpt-6.3-astra", listener.Prefixes.Single(),
                 reasoningEffort: "high", reasoningSummary: "off");
-            Check(Engine.ModelChoices(reasoning).SequenceEqual(new[] { "gpt-6-astra", "gpt-5.6-sol" }),
+            Check(Engine.ModelChoices(reasoning).SequenceEqual(new[] { "gpt-6.3-astra", "gpt-6-astra", "gpt-5.6-sol" }),
                 "Responses choices derive from the same selection validator");
             Check(Engine.RecommendedModels.Select(row => row.Name).SequenceEqual(new[]
             {
-                "gpt-6-astra", "gpt-5.6-sol", "claude-opus-5", "claude-sonnet-5",
-                "claude-opus-4-6", "gemini-3.8-flash", "gemini-4-argon"
-            }), "exact curated order excludes Opus 5.5, unverified Carbon and incidental capability rows");
+                "gpt-6.3-astra", "gpt-6-astra", "gpt-5.6-sol",
+                "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+                "claude-opus-5", "claude-sonnet-5",
+                "claude-opus-4-6", "gemini-3.8-flash", "gemini-4-carbon"
+            }), "refreshed curated order retains older vendor choices without incidental capability rows");
             foreach (Vendor vendor in new[] { Vendor.Anthropic, Vendor.Gemini })
             {
                 var rows = Engine.RecommendedModels.Where(row => row.Vendor == vendor).ToArray();
@@ -195,9 +224,9 @@ internal static partial class MeterTests
             Check(unknown.Surface == Surface.Responses && unknown.ReasoningEffort == ""
                 && unknown.ReasoningSummary == "" && unknown.RequireToolExplanation,
                 "new capabilities reset reasoning fields without loosening explanation policy");
-            var back = unknown.WithModel("gpt-6-astra");
+            var back = unknown.WithModel("gpt-6.3-astra");
             Check(back.ReasoningEffort == "medium" && back.ReasoningSummary == "auto", "selected model receives valid fresh defaults");
-            var plan = new Configuration(Vendor.OpenAI, "gpt-6-astra", listener.Prefixes.Single(),
+            var plan = new Configuration(Vendor.OpenAI, "gpt-6.3-astra", listener.Prefixes.Single(),
                 surface: Surface.Responses, billing: BillingMode.ChatGptPlan, account: "fixture").WithModel("unknown-plan-model");
             Check(plan.Billing == BillingMode.ChatGptPlan && plan.Account == "fixture" && plan.ApiKey == "",
                 "model selection cannot switch funding or account");

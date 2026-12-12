@@ -10,11 +10,11 @@ public sealed partial class Engine
         {
             if (row.Vendor == vendor && row.Name == model)
             {
-                features = row.Features;
+                features = ConstrainEphemera(vendor, model, row.Features);
                 return true;
             }
         }
-        features = new ModelFeatures(Media.None);
+        features = ConstrainEphemera(vendor, model, new ModelFeatures(Media.None));
         return false;
     }
 
@@ -41,6 +41,28 @@ public sealed partial class Engine
             }
         }
         return choices.ToImmutable();
+    }
+
+    // Explicit compatibility boundary, not version sorting. Unknown Claude IDs
+    // fail closed, including provider-qualified wire IDs on compatible routes.
+    internal static partial ModelFeatures ConstrainEphemera(Vendor vendor, string name, ModelFeatures features)
+    {
+        string wireName = name[(name.LastIndexOf('/') + 1)..];
+        if (vendor != Vendor.Anthropic && !wireName.StartsWith("claude-", StringComparison.Ordinal))
+            return features;
+        bool legacy = wireName is
+            "claude-opus-5" or "claude-sonnet-5" or
+            "claude-opus-4-6" or "claude-sonnet-4-6" or "claude-haiku-4-5" or
+            "claude-opus-4-5" or "claude-opus-4-5-20251101" or
+            "claude-sonnet-4-5" or "claude-sonnet-4-5-20250929" or "claude-haiku-4-5-20251001" or
+            "claude-opus-4-1" or "claude-opus-4-1-20250805" or
+            "claude-opus-4-0" or "claude-opus-4-20250514" or
+            "claude-sonnet-4-0" or "claude-sonnet-4-20250514" or
+            "claude-3-7-sonnet-20250219" or "claude-3-7-sonnet-latest" or
+            "claude-3-5-sonnet-20240620" or "claude-3-5-sonnet-20241022" or "claude-3-5-sonnet-latest" or
+            "claude-3-5-haiku-20241022" or "claude-3-5-haiku-latest" or
+            "claude-3-opus-20240229" or "claude-3-sonnet-20240229" or "claude-3-haiku-20240307";
+        return features with { Ephemera = features.Ephemera && legacy };
     }
 
     public partial void ValidateMedia(IEnumerable<Part> parts, Actor actor)

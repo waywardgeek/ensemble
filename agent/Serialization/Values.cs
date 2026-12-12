@@ -62,7 +62,6 @@ public sealed partial class Configuration
         CacheBreakpoints = cacheBreakpoints;
         PromptCacheKey = promptCacheKey;
         DeferredTools = deferredTools;
-        StubsToolResults = stubsToolResults;
         SafeMode = safeMode;
         EnableWebSearch = enableWebSearch;
         ArgumentNullException.ThrowIfNull(sandboxRoot);
@@ -86,6 +85,7 @@ public sealed partial class Configuration
         ArgumentNullException.ThrowIfNull(reasoningSummary);
         Engine.LookupModel(vendor, model, out var features);
         Features = features;
+        StubsToolResults = stubsToolResults && Features.Ephemera;
         Surface = surface ?? (features.ResponsesOnly ? Surface.Responses : vendor switch
         {
             Vendor.Anthropic => Surface.Messages,

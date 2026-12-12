@@ -16,7 +16,7 @@ const current=fs.readFileSync(path.join(root,'style.css'),'utf8');
  const renderSource=fs.readFileSync(path.join(root,'app.js'),'utf8');
  const renderer=renderSource.slice(renderSource.indexOf('function showUsage(frame)'),renderSource.indexOf('function showAgents()'));
  const goalRenderer=renderSource.slice(renderSource.indexOf('function showGoal('),renderSource.indexOf('function updateGoal('));
- const rows=[['OpenAI','gpt-6-astra','GPT-6 Astra'],['OpenAI','gpt-5.6-sol','GPT-5.6 Sol'],['Anthropic','claude-opus-5','Claude Opus 5'],['Anthropic','claude-sonnet-5','Claude Sonnet 5'],['Anthropic','claude-opus-4-6','Claude Opus 4.6'],['Gemini','gemini-3.8-flash','Gemini 3.8 Flash'],['Gemini','gemini-4-argon','Gemini 4 Argon']];
+ const rows=[['OpenAI','gpt-6.3-astra','GPT-6.3 Astra'],['OpenAI','gpt-5.6-sol','GPT-5.6 Sol'],['Anthropic','claude-opus-5','Claude Opus 5'],['Anthropic','claude-sonnet-5','Claude Sonnet 5'],['Anthropic','claude-opus-4-6','Claude Opus 4.6'],['Gemini','gemini-3.8-flash','Gemini 3.8 Flash'],['Gemini','gemini-4-carbon','Gemini 4 Carbon']];
  const results=[];
  for(const theme of ['dark','light'])for(const width of [1600,1024,640])for(const font of [18,28]){
  await page.setViewportSize({width,height:900});await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -49,7 +49,8 @@ const current=fs.readFileSync(path.join(root,'style.css'),'utf8');
  const menu=await page.locator('#model-choice').evaluate(e=>({selected:e.value,groups:[...e.children].map(g=>g.label),options:[...e.options].map(o=>({id:o.value,label:o.textContent,disabled:o.disabled}))}));
  assert.deepEqual(menu.groups,['OpenAI','Anthropic','Google']);assert.equal(menu.selected,frame.selected_model);assert.equal(menu.options.length,7);
  for(const o of menu.options)assert.equal(o.disabled,!frame.model_choices.includes(o.id));
- assert(!menu.options.some(o=>/5\.5|carbon/i.test(o.id)));
+ assert(menu.options.some(o=>o.id==='gemini-4-carbon'));
+ assert(!menu.options.some(o=>/5\.5/i.test(o.id)));
  }
  const legacy={selected_model:'offline',model_vendor:'Anthropic',model_choices:['offline'],recommended_models:rows.map(([vendor,id,label])=>({vendor,id,label,enabled:vendor==='Anthropic'})),usage:{totals:{}}};
  await page.evaluate(frame=>showUsage(frame),legacy);

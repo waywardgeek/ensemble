@@ -279,6 +279,19 @@ static partial class McpTests
                 "Reload left duplicate or pending HTTP instructions");
             var afterReload = await agent.DispatchAsync(new ToolCallPart("after-reload", agent.Configuration().Target(), "remote_echo", J("{}")));
             Check(!afterReload.IsError && peer.Count > before, "Reloaded remote tool did not reach HTTP: " + JsonCodec.Text(afterReload.Parts));
+            var previousClient = agent.Mcp()!.Clients().Single();
+            var restarted = await agent.DispatchAsync(SkillCall(agent, "load_skill", "web")).WaitAsync(TimeSpan.FromSeconds(10));
+            Check(!restarted.IsError && agent.Mcp()!.Clients().Length == 1 &&
+                !ReferenceEquals(previousClient, agent.Mcp()!.Clients().Single()), "Active load did not replace its MCP client");
+            var afterRestart = await agent.DispatchAsync(new ToolCallPart("after-restart", agent.Configuration().Target(), "remote_echo", J("{}")));
+            Check(!afterRestart.IsError, "Restarted HTTP tool did not execute");
+            File.WriteAllText(webPath, validWeb.Replace("remote_echo", "missing_reload_tool", StringComparison.Ordinal));
+            var failedRestart = await agent.DispatchAsync(SkillCall(agent, "load_skill", "web")).WaitAsync(TimeSpan.FromSeconds(10));
+            Check(failedRestart.IsError && agent.SkillManager()!.Pending("web") && agent.Mcp()!.Clients().IsEmpty &&
+                !agent.ToolEnabled("remote_echo"), "Failed active restart retained old authority");
+            File.WriteAllText(webPath, validWeb);
+            Check(!(await agent.DispatchAsync(SkillCall(agent, "load_skill", "web"))).IsError,
+                "Load after failed active restart did not recover");
             await agent.DispatchAsync(SkillCall(agent, "unload_skill", "web"));
             Check(!agent.ToolEnabled("remote_echo") && agent.Mcp()!.Clients().IsEmpty, "Second unload retained HTTP resources");
         }

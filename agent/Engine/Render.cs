@@ -17,6 +17,8 @@ public sealed partial class Engine
     private partial JsonObject RenderConfigured(Context context, Configuration config,
         string requestInstruction, bool automaticGoalReminder)
     {
+        if (!config.Features.Ephemera && context.Ephemeral.Length > 0)
+            throw new InvalidOperationException("This model does not support ephemera.");
         var entries = Project(context, config, out var cacheBoundary, out var ephemeral);
         var imageBudget = new ImageRequestBudget();
         var request = config.Vendor switch

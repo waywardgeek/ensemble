@@ -21,7 +21,7 @@ public readonly record struct ModelFeatures(Media Media, bool Stream = false,
     ImmutableArray<string> ReasoningEfforts = default,
     ImmutableArray<string> ReasoningSummaries = default,
     bool RequireToolExplanation = false, bool ResponsesOnly = false,
-    long? ContextWindow = null, bool FunctionResponseImages = false);
+    long? ContextWindow = null, bool FunctionResponseImages = false, bool Ephemera = true);
 
 // A request/admission refusal, distinct from malformed media or provider failure.
 public sealed class ImageBudgetExceededException : InvalidOperationException
@@ -38,6 +38,14 @@ public sealed partial class Engine
     // not account discovery, pricing, or a guarantee of current availability.
     private static readonly ImmutableArray<(Vendor Vendor, string Name, ModelFeatures Features)> modelCatalog =
     [
+        // Exact-model text streaming verified with bounded provider controls.
+        // No media, context-window or account-entitlement claim is implied.
+        (Vendor.Anthropic, "claude-opus-5", new(Media.None, Stream: true)),
+        (Vendor.Anthropic, "claude-fable-5-2", new(Media.None, Stream: true, Ephemera: false)),
+        (Vendor.Anthropic, "claude-opus-5-5", new(Media.None, Stream: true, Ephemera: false)),
+        (Vendor.Anthropic, "claude-sonnet-5-5", new(Media.None, Stream: true, Ephemera: false)),
+        (Vendor.Anthropic, "claude-haiku-5-5", new(Media.None, Stream: true, Ephemera: false)),
+        (Vendor.Gemini, "gemini-3.8-flash", new(Media.None, Stream: true)),
         // Historical launch window, not current availability or a beta limit.
         // https://www.anthropic.com/news/claude-3-family
         (Vendor.Anthropic, "claude-3-haiku-20240307", new(Media.Image, Stream: true, ContextWindow: 200_000)),
@@ -55,6 +63,17 @@ public sealed partial class Engine
             ReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
             ReasoningSummaries: ["auto"], RequireToolExplanation: true, ResponsesOnly: true,
             ContextWindow: 1_050_000)),
+        // Current frontier recommendation; retain Astra 6 for existing selections.
+        // https://developers.openai.com/api/docs/models/gpt-6.3-astra
+        (Vendor.OpenAI, "gpt-6.3-astra", new(Media.Image, Stream: true,
+            ReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+            ReasoningSummaries: ["auto"], RequireToolExplanation: true, ResponsesOnly: true,
+            ContextWindow: 1_050_000)),
+        // GenerateContent input capabilities do not certify tool-response images.
+        // https://aistudio.google.com/docs/models/gemini-4-carbon
+        (Vendor.Gemini, "gemini-4-carbon",
+            new(Media.Image | Media.Audio | Media.Video | Media.Document,
+                Stream: true, ContextWindow: 1_048_576)),
         // Preserve Sol's supported text-streaming selection on subscription routes.
         // This declares no media, reasoning options, context limit or entitlement.
         (Vendor.OpenAI, "gpt-5.6-sol", new(Media.None, Stream: true)),
@@ -75,13 +94,18 @@ public sealed partial class Engine
     // or automatic vendor discovery. Order is deliberate; Astra remains primary.
     public static ImmutableArray<(Vendor Vendor, string Name, string Label)> RecommendedModels { get; } =
     [
+        (Vendor.OpenAI, "gpt-6.3-astra", "GPT-6.3 Astra"),
         (Vendor.OpenAI, "gpt-6-astra", "GPT-6 Astra"),
         (Vendor.OpenAI, "gpt-5.6-sol", "GPT-5.6 Sol"),
+        (Vendor.Anthropic, "claude-fable-5-2", "Claude Fable 5.2"),
+        (Vendor.Anthropic, "claude-opus-5-5", "Claude Opus 5.5"),
+        (Vendor.Anthropic, "claude-sonnet-5-5", "Claude Sonnet 5.5"),
+        (Vendor.Anthropic, "claude-haiku-5-5", "Claude Haiku 5.5"),
         (Vendor.Anthropic, "claude-opus-5", "Claude Opus 5"),
         (Vendor.Anthropic, "claude-sonnet-5", "Claude Sonnet 5"),
         (Vendor.Anthropic, "claude-opus-4-6", "Claude Opus 4.6"),
         (Vendor.Gemini, "gemini-3.8-flash", "Gemini 3.8 Flash"),
-        (Vendor.Gemini, "gemini-4-argon", "Gemini 4 Argon")
+        (Vendor.Gemini, "gemini-4-carbon", "Gemini 4 Carbon")
     ];
 
     // Preserve current selection (including unknown IDs), then offer compatible,
@@ -111,6 +135,7 @@ public sealed partial class Engine
     // Exact selected-model lookup. There is no default media row; a miss still
     // permits text. Vendor is part of the key, so names cannot cross dialects.
     public static partial bool LookupModel(Vendor vendor, string model, out ModelFeatures features);
+    internal static partial ModelFeatures ConstrainEphemera(Vendor vendor, string name, ModelFeatures features);
 }
 
 public sealed partial class BlobRef

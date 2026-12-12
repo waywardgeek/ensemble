@@ -55,6 +55,8 @@ internal static class ModelConfigurationTests
                 Document.Replace("\"version\":1", "\"version\":2"),
                 Document.Replace("\"version\":1", "\"version\":1,\"version\":1"),
                 Document.Replace("\"stream\":true", "\"stream\":null"),
+                Document.Replace("\"stream\":true", "\"ephemera\":null"),
+                Document.Replace("\"stream\":true", "\"ephemera\":\"true\""),
                 Document.Replace("\"stream\":true", "\"stream\":true,\"unknown\":false"),
                 Document.Replace("\"stream\":true", "\"stream\":true,\"stream\":false"),
                 Document.Replace("\"stream\":true", "\"stream\":true,\"media\":[\"image\",\"image\"]"),
@@ -131,6 +133,31 @@ internal static class ModelConfigurationTests
             Check(projected.DisableStreaming && projected.RequireToolExplanation && projected.StubsToolResults
                 && projected.PromptCacheKey == "local-cache" && projected.MaxOutputTokens == 32768,
                 "Host document policy reaches the configured request projection.");
+            Check(model.Features.Ephemera, "Omitted ephemera retains existing non-Anthropic compatibility.");
+            foreach (var (id, name, surface, requested, expected) in new[]
+            {
+                ("opt-out", "same-wire", "chat_completions", false, false),
+                ("legacy", "claude-opus-5", "messages", true, true),
+                ("newer", "claude-opus-5-5", "messages", true, false),
+                ("qualified", "anthropic/claude-opus-5-5", "chat_completions", true, false),
+                ("future", "claude-future-99", "messages", true, false)
+            })
+            {
+                JsonObject capability = configured.DeepClone().AsObject();
+                capability["vendors"]![0]!["id"] = id;
+                JsonNode endpoint = capability["vendors"]![0]!["endpoints"]![0]!;
+                endpoint["surface"] = surface;
+                JsonNode offering = endpoint["models"]![0]!;
+                offering["name"] = name;
+                offering["features"]!["ephemera"] = requested;
+                // Keep only the policy under test: other fields are protocol-specific.
+                offering["request_policy"] = new JsonObject { ["stub_tool_results"] = true };
+                root.LoadModelConfiguration(Encoding.UTF8.GetBytes(capability.ToJsonString()));
+                Model selected = root.ResolveModel(new ModelIdentity(id, "ollama", "small"));
+                var configuration = new Configuration(original, selected);
+                Check(selected.Features.Ephemera == expected && configuration.StubsToolResults == expected,
+                    "Ephemera restriction follows the actual wire model through configured aliases: " + id);
+            }
             Check(agent.History().Events().All(item => item.Kind != EventKind.RequestSent),
                 "Configuration loading must not initiate inference.");
         }

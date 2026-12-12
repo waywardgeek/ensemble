@@ -38,9 +38,9 @@ internal static class CacheMarkerTests
         var app = new Application(TextWriter.Null);
         try
         {
-            var marked = new Agent(app, new Configuration(Vendor.Anthropic, "caller-asserted", "http://127.0.0.1:1",
+            var marked = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1",
                 primaryInstructions: "PRIMARY", cacheBreakpoints: true));
-            var ordinary = new Agent(app, new Configuration(Vendor.Anthropic, "caller-asserted", "http://127.0.0.1:1",
+            var ordinary = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1",
                 primaryInstructions: "PRIMARY"));
             marked.InstallTools();
             ordinary.InstallTools();
@@ -73,7 +73,7 @@ internal static class CacheMarkerTests
             Check(context.Dialogue.First().Parts.Single() is HandoffPart && context.Ephemeral.Length == 1, "canonical boundary values unchanged");
             Check(marked.Engine().SavedConfiguration(context).GetProperty("system_prompt").GetString()!.Contains("PRIMARY"), "block SYSTEM saved as instruction text");
 
-            var empty = new Agent(app, new Configuration(Vendor.Anthropic, "caller-asserted", "http://127.0.0.1:1", primaryInstructions: "", cacheBreakpoints: true));
+            var empty = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1", primaryInstructions: "", cacheBreakpoints: true));
             var thinking = new OpaquePart(empty.Configuration().Target(), Json("{\"type\":\"thinking\",\"thinking\":\"private\",\"signature\":\"signed\"}"));
             var tail = new Context([new Entry(1, Actor.Human, [new TextPart("stable")]),
                 new Entry(2, Actor.Agent, [thinking, new TextPart("")])], [new TextPart("later")]);
@@ -104,7 +104,7 @@ internal static class CacheMarkerTests
                 "---\nname: root\ntype: primary\ntools: read_file\nloadable-skills: edit\n---\nPRIMARY_MANUAL");
             File.WriteAllText(Path.Combine(directory, "edit", "SKILL.md"),
                 "---\nname: edit\ntype: loadable\ntools: write_file\n---\nEDIT_MANUAL");
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "caller-asserted", "http://127.0.0.1:1",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1",
                 deferredTools: true, cacheBreakpoints: true), skillSpec: new SkillSpec(directory, "root"));
             void AssertCatalog(Context context)
             {
@@ -147,7 +147,7 @@ internal static class CacheMarkerTests
         var app = new Application(TextWriter.Null);
         try
         {
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "caller-asserted", $"http://127.0.0.1:{port}", cacheBreakpoints: true));
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", $"http://127.0.0.1:{port}", cacheBreakpoints: true));
             var context = new Context([new Entry(1, Actor.Human, [new TextPart("stable")])], [new TextPart("temporary")]);
             string body = agent.Engine().Render(context).ToJsonString();
             var send = agent.Engine().SendAsync(body);
@@ -164,7 +164,7 @@ internal static class CacheMarkerTests
             foreach (var vendor in Enum.GetValues<Vendor>())
             {
                 var ordinary = new Agent(app, new Configuration(vendor, "unknown", "http://127.0.0.1:1"));
-                Check(!ordinary.Engine().Render(context).ToJsonString().Contains("cache_control"), "ordinary models remain marker-free");
+                Check(!ordinary.Engine().Render(new Context(context.Dialogue, [])).ToJsonString().Contains("cache_control"), "ordinary models remain marker-free");
             }
             var openai = new Agent(app, new Configuration(Vendor.OpenAI, "unknown", "http://127.0.0.1:1", promptCacheKey: "owned-test-namespace"));
             var openaiWire = openai.Engine().Render(context);

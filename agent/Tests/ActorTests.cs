@@ -27,7 +27,7 @@ internal static partial class ActorTests
         try
         {
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 "http://127.0.0.1:" + port, "dummy-local-only"));
             agent.History().Append(new Event(EventKind.MessageReceived,
                 actor: Actor.Human, parts: [new TextPart("FROZEN_INPUT")]));
@@ -86,7 +86,7 @@ internal static partial class ActorTests
         try
         {
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 "http://127.0.0.1:" + port, "dummy-local-only"));
             using var detached = new CancellationTokenSource();
             var firstWaiter = agent.SendAsync("FIRST", detached.Token);
@@ -181,7 +181,7 @@ internal static partial class ActorTests
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:" + port));
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:" + port));
             var schema = JsonSerializer.SerializeToElement(new { type = "object", properties = new { } });
             _ = new Tool(agent, "slow", "Held external work", schema, async (job, args, cancellation) =>
             {
@@ -298,7 +298,7 @@ internal static partial class ActorTests
             try
             {
                 int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:" + port));
+                var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:" + port));
                 int effects = 0;
                 _ = new Tool(agent, "effect", "Must not run", JsonSerializer.SerializeToElement(new { type = "object" }),
                     (job, args, token) =>
@@ -362,7 +362,7 @@ internal static partial class ActorTests
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:" + port));
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:" + port));
             _ = new Tool(agent, "held", "Held direct job", JsonSerializer.SerializeToElement(new { type = "object" }),
                 async (job, args, token) =>
                 {
@@ -404,7 +404,7 @@ internal static partial class ActorTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         bool exited = false;
         var app = new Application(TextWriter.Null);
-        var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1"));
+        var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1"));
         try
         {
             agent.InstallTools();

@@ -17,6 +17,8 @@ public sealed partial class Agent
             roundSnapshotsCollected = true;
             return false;
         }
+        if (!Configuration().Features.Ephemera)
+            throw new InvalidOperationException("This model does not support ephemera; automatic snapshots are unavailable.");
         var jobs = ImmutableArray.CreateBuilder<(McpToolDefinition Definition, Job Job)>();
         foreach (var automatic in selected)
         {
@@ -60,6 +62,12 @@ public sealed partial class Agent
         if (message.Error is not null)
         {
             Finish(message.Error);
+            return;
+        }
+        if (!Configuration().Features.Ephemera)
+        {
+            // Jobs retain their output, but a changed model must not receive snapshots.
+            Finish(new InvalidOperationException("This model does not support ephemera; automatic snapshot delivery is unavailable."));
             return;
         }
         var turn = ImmutableArray.CreateBuilder<Part>();

@@ -8,6 +8,98 @@ internal static partial class MeterTests
 {
     public static Task ConfiguredStreamingTools() => ConfiguredStreamingCase("success");
 
+    public static async Task ConfiguredProviderStreaming()
+    {
+        foreach (var protocol in new[] { Surface.Messages, Surface.GenerateContent })
+        {
+            using var listener = Listen();
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var app = new Application(TextWriter.Null);
+            Task? server = null;
+            Task<string>? turn = null;
+            try
+            {
+                var vendor = new ModelVendor(app, "local-provider", "Local provider");
+                var authentication = new ModelAuthentication(app, "none");
+                var endpoint = new ModelEndpoint(vendor, "fixture", listener.Prefixes.Single(), protocol, authentication);
+                var model = new Model(endpoint, "small", "fixture-model", "Small", new ModelFeatures(Media.None, Stream: true), 4096);
+                var agent = new Agent(app, new Configuration(Vendor.Anthropic, "legacy", "http://127.0.0.1:1", "unused"));
+                await agent.SetModelAsync(model);
+                server = Task.Run(async () =>
+                {
+                    var incoming = await listener.GetContextAsync().WaitAsync(deadline.Token);
+                    try
+                    {
+                        using var reader = new StreamReader(incoming.Request.InputStream);
+                        using var body = JsonDocument.Parse(await reader.ReadToEndAsync(deadline.Token));
+                        if (protocol == Surface.Messages)
+                            Check(body.RootElement.GetProperty("stream").GetBoolean(), "Messages streaming was not requested.");
+                        else
+                            Check(incoming.Request.RawUrl!.Contains("streamGenerateContent", StringComparison.Ordinal)
+                                && incoming.Request.RawUrl.Contains("alt=sse", StringComparison.Ordinal), "Gemini streaming route was not requested.");
+                        incoming.Response.ContentType = "text/event-stream";
+                        incoming.Response.SendChunked = true;
+                        async Task Write(string data)
+                        {
+                            await incoming.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes("data: " + data + "\n\n"), deadline.Token);
+                            await incoming.Response.OutputStream.FlushAsync(deadline.Token);
+                        }
+                        if (protocol == Surface.Messages)
+                        {
+                            await Write("""{"type":"message_start","message":{"usage":{"input_tokens":1,"output_tokens":0}}}""");
+                            await Write("""{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}""");
+                            await Write("""{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Visible summary"}}""");
+                            await Write("""{"type":"content_block_stop","index":0}""");
+                            await Write("""{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}""");
+                            await Write("""{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Hello"}}""");
+                        }
+                        else
+                            await Write("""{"candidates":[{"content":{"parts":[{"thought":true,"text":"Visible summary"},{"text":"Hello"}]}}]}""");
+                        await release.Task.WaitAsync(deadline.Token);
+                        if (protocol == Surface.Messages)
+                        {
+                            await Write("""{"type":"content_block_stop","index":1}""");
+                            await Write("""{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}""");
+                        }
+                        await Write(protocol == Surface.Messages
+                            ? """{"type":"message_stop"}"""
+                            : """{"candidates":[{"finishReason":"STOP","content":{"parts":[]}}]}""");
+                        incoming.Response.Close();
+                    }
+                    finally { incoming.Response.Abort(); }
+                });
+                bool sawText = false, sawThinking = false;
+                // WaitAsync consumes a shared channel; one consumer must collect both kinds.
+                var progress = agent.WaitAsync(observation =>
+                {
+                    sawText |= observation.Delta is { Kind: ChunkKind.Reply, Text: "Hello" };
+                    sawThinking |= observation.Delta is { Kind: ChunkKind.Thinking, Text: "Visible summary" };
+                    return sawText && sawThinking;
+                }, deadline.Token);
+                turn = agent.SendAsync("hello");
+                await progress.WaitAsync(deadline.Token);
+                Check(!turn.IsCompleted && !agent.History().Events().Any(fact => fact.Kind == EventKind.ResponseEnded),
+                    $"{protocol} did not expose both observations before completion.");
+                release.TrySetResult();
+                Check(await turn.WaitAsync(deadline.Token) == "Hello", $"{protocol} final text changed.");
+                await server.WaitAsync(deadline.Token);
+            }
+            finally
+            {
+                release.TrySetResult();
+                deadline.Cancel();
+                listener.Stop();
+                try
+                {
+                    try { await Task.WhenAll(new Task?[] { server, turn }.OfType<Task>()); }
+                    catch (Exception error) when (error is OperationCanceledException or HttpListenerException or ObjectDisposedException) { }
+                }
+                finally { app.Destroy(); }
+            }
+        }
+    }
+
     public static async Task ConfiguredStreamingFailures()
     {
         await ConfiguredStreamingCase("interrupt");

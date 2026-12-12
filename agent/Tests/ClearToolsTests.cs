@@ -6,6 +6,50 @@ using Application = Ensemble.Ensemble;
 
 internal static partial class ActorTests
 {
+    public static async Task NoEphemeraInputs()
+    {
+        var app = new Application(TextWriter.Null);
+        try
+        {
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic,
+                "claude-opus-5.5", "http://127.0.0.1:1", ""));
+            foreach (var input in new[] { new AgentInput(InputKind.Ephemeral, "temporary") })
+            {
+                int before = agent.History().Events().Length;
+                bool refused = false;
+                try { await agent.PostAsync(input); }
+                catch (InvalidOperationException error)
+                {
+                    refused = error.Message.Contains("ephemera", StringComparison.OrdinalIgnoreCase);
+                }
+                Check(refused, $"No-ephemera model accepted {input.Kind}.");
+                Check(agent.History().Events().Length == before,
+                    $"Refused {input.Kind} changed History.");
+            }
+            var ordinary = new Context(dialogue: [new Entry(1, Actor.Human, [new TextPart("hello")])]);
+            _ = agent.Engine().Render(ordinary, "Available skills: test skill discovery instruction.");
+            bool renderRefused = false;
+            try
+            {
+                _ = agent.Engine().Render(new Context(dialogue: ordinary.Dialogue,
+                    ephemeral: [new TextPart("temporary context")]), "");
+            }
+            catch (InvalidOperationException error)
+            {
+                renderRefused = error.Message.Contains("ephemera", StringComparison.OrdinalIgnoreCase);
+            }
+            Check(renderRefused, "Renderer accepted explicit ephemera for an incapable model.");
+            agent.History().Append(new Event(EventKind.SkillLoaded,
+                parts: [new SkillPart("controls", "test controls", ["micro_handoff"])]));
+            agent.InstallTools();
+            var result = await agent.DispatchAsync(new ToolCallPart("supported-handoff",
+                agent.Configuration().Target(), "micro_handoff",
+                JsonSerializer.SerializeToElement(new { text = "checkpoint" })));
+            Check(!result.IsError, "No-ephemera model refused a supported handoff tool call.");
+        }
+        finally { app.Destroy(); }
+    }
+
     public static async Task ManualToolClear()
     {
         foreach (bool interrupted in new[] { false, true })
@@ -20,7 +64,7 @@ internal static partial class ActorTests
             var app = new Application(TextWriter.Null);
             try
             {
-                var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+                var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5.5",
                     $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
                 var history = agent.History();
                 // Pending manuals are instruction snapshots, not disposable

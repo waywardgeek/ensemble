@@ -144,7 +144,7 @@ internal static partial class ModelConfigurationDocument
         static ModelFeatures Features(JsonElement value)
         {
             Fields(value, ["stream"], ["media", "reasoning_efforts", "reasoning_summaries",
-                "require_tool_explanation", "responses_only", "context_window", "function_response_images"]);
+                "require_tool_explanation", "responses_only", "context_window", "function_response_images", "ephemera"]);
             Media media = Media.None;
             foreach (string item in Strings(value, "media"))
             {
@@ -159,7 +159,8 @@ internal static partial class ModelConfigurationDocument
             }
             return new ModelFeatures(media, Flag(value, "stream"), Strings(value, "reasoning_efforts"),
                 Strings(value, "reasoning_summaries"), Flag(value, "require_tool_explanation"),
-                Flag(value, "responses_only"), Tokens(value, "context_window"), Flag(value, "function_response_images"));
+                Flag(value, "responses_only"), Tokens(value, "context_window"), Flag(value, "function_response_images"),
+                !value.TryGetProperty("ephemera", out _) || Flag(value, "ephemera"));
         }
     }
 }

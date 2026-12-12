@@ -408,6 +408,8 @@
   - [Integration lessons returned to their construction points](#integration-lessons-returned-to-their-construction-points)
   - [Long conversations exposed costs that demos missed](#long-conversations-exposed-costs-that-demos-missed)
   - [Immediate reload after skill revocation](#immediate-reload-after-skill-revocation)
+  - [Loading an active skill now restarts it](#loading-an-active-skill-now-restarts-it)
+  - [Frontier model catalog refresh](#frontier-model-catalog-refresh)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -6857,6 +6859,35 @@ A new wire format needs parser work and evidence, not merely another table row.
 
 ---
 
+### Concrete ephemera is a model capability
+
+`ModelFeatures.Ephemera` controls the concrete `Context.Ephemeral` representation,
+not every change to conversation context. Existing non-Anthropic configurations
+retain the compatible default; an explicit `ephemera: false` disables it on any
+provider. Anthropic support is a known-legacy allowlist ending at Opus 5. Newer
+and unknown Claude wire IDs fail closed, including provider-qualified IDs and
+configured aliases. Normalization uses the actual model identity; an explicit
+true flag cannot override that boundary.
+
+Reject direct ephemeral input before recording History, and reject automatic MCP
+snapshot collection before invoking external tools. Recheck snapshot completion
+after model switches. Rendering rejects a nonempty ephemeral array as a final
+backstop, but ordinary request instructions—including skill instructions—remain
+valid. Effective automatic tool-result stubbing combines the user preference with
+the capability; a staged automatic cut must recheck it at commit. Full results
+therefore survive ordinary turns on incapable models. Skills and incremental
+skill discovery are unchanged. `micro_handoff`, explicit manual tool clearing,
+goals and ordinary memory/context management remain available. A handoff or an
+explicit user-controlled cut can still retire results. Secret redaction and
+Anthropic `cache_control: ephemeral` markers are different mechanisms.
+
+Messages streaming also distinguishes an empty argument delta from malformed
+JSON. A tool block can start with `input: {}` and receive `partial_json: ""`.
+At block stop, parse accumulated arguments only when their length is nonzero;
+otherwise retain the initial input. Nonempty malformed arguments still fail.
+The protocol-equivalence fixture retains this event sequence alongside normal
+nonempty tool arguments.
+
 ## 6.8 Three records, three purposes
 
 **History** retains complete events. Deltas never become extra dialogue or
@@ -8413,10 +8444,13 @@ activation, not a new conversation event.
 A successful load performs these steps on the Agent's actor:
 
 1. Refresh the catalog where permitted and require an eligible loadable name
-   under the discovery and launch rules above. An already active name is an
-   idempotent success only while it is not pending unload. A pending name is
-   reloadable: resolve it and any pending dependencies again, render a fresh
-   snapshot, and publish the activation only after validation succeeds.
+   under the discovery and launch rules above. Loading an already active
+   nonprimary skill first performs its normal unload and joins owned-server
+   teardown, then loads it again. This is a restart, not an idempotent no-op.
+   Active primary skills remain protected from unload and restart. A pending
+   name loads normally: resolve it and any pending dependencies again, render a
+   fresh snapshot, and publish only after validation succeeds. If restart fails
+   after revocation, leave the skill unloaded; do not revive stale authority.
 2. Resolve dependencies first, checking the entire closure before publication.
 3. Calculate the prospective active names, grants, and discoverable manuals.
 4. Render all new bodies against that prospective snapshot.
@@ -8990,6 +9024,15 @@ Until the primary commits, the manager is unready and grants no provisional tool
 A GUI must listen before a browser-backed primary can connect. `RequiresBrowserStartup()` examines the primary dependency closure: only a closure containing a WebSocket server needs that wait. A stdio-only primary initializes without any browser connection. The Agent's readiness gate remains authoritative in both cases.
 
 ### Unload and persistence
+
+`load_skill` on an active nonprimary skill performs unload first and awaits full
+server teardown before rediscovery and preparation. This intentionally interrupts
+the selected skill's server lifetime; it cannot undo remote effects already
+accepted. Independently active dependencies are not restarted. If preparation
+fails or cancellation arrives after teardown, the selected skill remains revoked.
+The caller need not remember a separate `unload_skill`, but repeated load is no
+longer harmless or idempotent. The tool description must disclose that behavior.
+
 
 Unloading closes the selected skill's clients, processes, and remote Tools immediately. The manual's pending-unload state remains under the earlier chapter's conversation policy; retaining a manual does not retain executable authority. Independently owned dependency connections are not destroyed merely because another skill used them.
 
@@ -19848,6 +19891,29 @@ through the actual host catalog, not only the legacy wire-name selector. Report
 invalid capabilities or request policy as a configuration problem, not as missing
 authentication; never expose raw credential exceptions in the GUI.
 
+The refreshed frontier recommendations are `gpt-6.3-astra` and
+`gemini-4-carbon`. Recommendations and exact capability records must change
+together: Astra 6.3 uses Responses, streaming, image input and its documented
+reasoning options; Carbon uses GenerateContent with streaming and documented
+input media. Carbon input-image support does not certify images returned in tool
+results. Retain older exact records so an existing Agent's model stays selected;
+refreshing the recommendations is not a migration of Agent state or payer.
+Provider documentation establishes these catalog declarations, not account access
+or live inference. Model-selection tests cover the new choices, conservative
+unknown-model behavior and preservation of an existing Astra 6 selection.
+
+### Verified newer Anthropic recommendations
+The picker also recommends `claude-fable-5-2`, `claude-opus-5-5`,
+`claude-sonnet-5-5` and `claude-haiku-5-5`. Their exact catalog rows advertise
+text streaming and `Ephemera: false`, not unverified media or context-window
+support. Older recommendations and existing Agent selections remain usable.
+Bounded synthetic live checks through Ensemble's configured Agent route verified
+each of these four IDs, GPT-6.3 Astra and Gemini 4 Carbon: streamed replies, one
+harmless local tool call, and a continuation containing the tool's marker.
+These checks establish those specific routes, not all tool schemas, media,
+switched histories, or the original unidentified Gemini application failure.
+They do not enable Anthropic thinking summaries or change reasoning defaults.
+
 These additive offerings do not reconstruct or replace the initial launch policy.
 Ollama remains a separate explicitly configured vendor, not automatic LAN discovery.
 
@@ -20028,6 +20094,11 @@ not authorize model downloads, listener changes or an inference campaign merely
 by being loaded as task material.
 
 Next: [Advanced Artifacts](chapter-29.md).
+
+The curated catalog also retains GPT-6 Astra alongside GPT-6.3 Astra. These
+recommendation rows populate the built-in GUI offerings, so retaining only an old
+capability row or an existing selection does not keep that model available to new
+Agents. A frontier refresh must not silently remove the older picker choice.
 
 ---
 
@@ -22940,6 +23011,122 @@ separate.
 The construction rules are integrated into Chapters 9 and 11: immutable text,
 current discovery, and executable authority are related but distinct. Compaction
 is not a prerequisite for reactivating a deliberately revoked skill.
+
+## Loading an active skill now restarts it
+
+After the immediate-reload repair, Bill observed that models still forgot the
+separate unload step. He requested that `load_skill` perform it automatically.
+This intentionally supersedes the earlier active-load idempotence contract;
+it is not another failure of pending-load detection.
+
+The load control now delegates an active nonprimary skill to a small restart
+operation: execute the existing unload path, await joined server teardown, check
+cancellation, then execute the normal load path. Reusing those operations keeps
+revocation, rediscovery, dependency resolution, and transactional activation in
+one implementation. Independently active dependencies remain untouched. Primary
+skills retain their existing unload protection. If preparation fails after
+teardown, the selected skill remains pending/unloaded with no old client or grant;
+there is no silent rollback to the old server. Remote effects already accepted
+cannot be undone by unloading. The public tool description and Chapters 9 and 11
+now teach these consequences.
+
+The retained native test failed on the old no-op behavior, then passed after the
+change. Tests require a fresh activation with one current manual, preserved
+independent dependencies, and primary protection. The loopback HTTP test requires
+a distinct replacement client and actual tool execution, then deliberately changes
+the package to force an active-restart failure and verifies no surviving authority
+or client before recovery. The clean build has zero warnings or errors. All
+407 full native checks, three focused HTTP checks, and nine separate process/package
+checks passed. Additional dependency-preservation assertions were added after the
+full run started; the final eight-check focused skill suite passed with those
+assertions, without further runtime changes. No installation, restart, or live
+acceptance is implied by these source tests.
+
+
+## Frontier model catalog refresh
+
+Bill requested the latest OpenAI and Gemini frontier choices. Official model
+pages identify GPT-6.3 Astra (`gpt-6.3-astra`) and Gemini 4 Carbon
+(`gemini-4-carbon`). Google's migration guide describes Carbon as Argon's
+replacement without request-schema changes, while warning of potentially greater
+thinking-token use. This refresh therefore changes recommendations and capability
+metadata, not reasoning defaults, output limits or existing Agent selections.
+Anthropic's newer models were checked but not added to this scoped refresh.
+
+The cause of the stale picker was its deliberately curated list; recommendations
+are not dynamically discovered. A second exact table supplies protocol and media
+capabilities. Both must be updated together: without an Astra 6.3 record, the new
+ID lacked its Responses-only restriction. Retained model-selection regressions
+failed before the records were added, then all six focused checks passed. The
+GUI header fixture now expects the new IDs rather than rejecting Carbon by name.
+Older exact capability records remain usable, and unknown models remain
+conservative. Chapter 28 teaches this catalog/state boundary.
+
+The final offline build and full native suite passed (408 checks, zero failures).
+The static GUI header fixture did not pass: the transcript intercepted pointer
+events while the fixture hovered the Create Agent button. The unchanged HEAD
+fixture reproduced the same timeout against the same GUI assets. Catalog
+assertions precede that hover, but this is not full GUI certification; no layout
+repair or weakening of the hover assertion was included.
+
+Sources: https://developers.openai.com/api/docs/models/gpt-6.3-astra,
+https://aistudio.google.com/docs/models/gemini-4-carbon, and
+https://aistudio.google.com/docs/whats-new-gemini-4-carbon. These documentation
+checks are not live inference or account-entitlement tests. No installation,
+restart, paid inference, or automatic Agent-model migration was performed for
+this refresh. The separately investigated Gemini application failure remains
+unreproduced; adding Carbon is not evidence that it is repaired. The earlier
+Opus/Gemini streaming correction and provider-loopback tests remain separate
+from this catalog refresh, and Opus thinking-policy work is still unresolved.
+
+### New Anthropic capabilities and empty tool arguments
+
+**Problem and cause.** New Anthropic generations require an explicit ephemera
+boundary; treating unknown models as compatible silently retained automatic
+result stubbing. A real Opus 5.5 Agent probe additionally streamed introductory
+text but failed with `JsonReaderException` before executing its empty-argument
+tool. Synthetic wire capture showed valid `input: {}` followed by an empty
+`partial_json` delta. The parser incorrectly treated the empty accumulator as a
+JSON document.
+
+**Correction.** Normalize ephemera capability using the actual wire identity,
+fail closed for newer/unknown Claude models, reject concrete ephemera producers
+before effects, and disable automatic result stubbing. Rendering and completion
+checks provide backstops. This is deliberately not a general context-immutability
+rule: skills, handoffs, manual clearing, goals and memory handling remain normal.
+The parser preserves initial input when no argument characters arrive, while
+still parsing and rejecting malformed nonempty JSON. New exact Anthropic picker
+entries expose only verified text streaming and no ephemera.
+
+A focused model-domain regression exposed a separate lifecycle edge: calling the
+validating `Configuration()` accessor from History-stub cleanup threw after the
+selected Model had been destroyed. The commit guard instead reads the Agent's
+mailbox-owned immutable configuration projection. It still sees selection changes
+but does not require a live inference relationship during local History cleanup.
+The existing model-loss test failed before this correction and passed afterward.
+
+**Checks and limits.** The final candidate passed all 410 native checks after the
+cleanup correction. Focused groups also passed: six model-selection, eight model-domain,
+twelve transport, five ephemera/parser and two retention checks. The empty-delta
+fixture failed before the parser repair and passed afterward. Narrow capability tests cover direct input/render refusal,
+automatic snapshot refusal before external execution, normal handoff continuation,
+manual clearing, and full-result retention across ordinary turns and restore.
+Six bounded live configured-Agent probes verified streamed replies and exactly
+one harmless local tool continuation for Fable 5.2, Opus/Sonnet/Haiku 5.5,
+GPT-6.3 Astra and Gemini 4 Carbon. Dedicated late-switch snapshot and staged-cut
+race coverage remains a limitation. No media support is inferred. The earlier
+Gemini in-app report remains unreproduced; visible Anthropic thinking-summary
+policy is separate and unchanged. These are source and test results, not an
+installation, restart or live GUI acceptance.
+
+**Catalog availability correction.** Bill observed that GPT-6 Astra had disappeared
+from the picker. Replacing its recommendation with Astra 6.3 also removed its
+built-in offering because GUI registration consumes that list. The capability row
+remaining in source preserved recognition, not picker availability. Both versions
+are now explicit recommendations, with Astra 6.3 first; the ordered selection
+regression requires both. Bill reported that Codex corrected minor Agent-restart
+blockers and that the application now looks good; this is human feedback, not a
+claim that the earlier automated run covered those subsequent corrections.
 
 ---
 

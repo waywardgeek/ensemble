@@ -52,6 +52,35 @@ internal static partial class ActorTests
         return folder;
     }
 
+    public static async Task NoEphemeraAutomaticSnapshots()
+    {
+        string folder = AutomaticFixture();
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var root = new Application(TextWriter.Null);
+        try
+        {
+            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5-5",
+                $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"),
+                skillSpec: new SkillSpec(folder, "primary"));
+            await agent.SkillManager()!.InitializeAsync();
+            bool refused = false;
+            try { await agent.SendAsync("hello", deadline.Token); }
+            catch (InvalidOperationException error) when (error.Message.Contains("ephemera", StringComparison.OrdinalIgnoreCase))
+            { refused = true; }
+            Check(refused, "Automatic snapshot turn was not refused for a no-ephemera model");
+            Check(!File.Exists(Path.Combine(folder, "calls")), "Refused snapshot executed an external tool");
+            Check(!listener.Pending(), "Refused snapshot sent a provider request");
+        }
+        finally
+        {
+            listener.Stop();
+            root.Destroy();
+            Directory.Delete(folder, true);
+        }
+    }
+
     public static async Task AutomaticSnapshots()
     {
         string folder = AutomaticFixture();
@@ -95,7 +124,7 @@ internal static partial class ActorTests
                     }
                 }
             });
-            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", deferredTools: true),
                 skillSpec: new SkillSpec(folder, "primary"));
             await agent.SkillManager()!.InitializeAsync();
@@ -115,7 +144,7 @@ internal static partial class ActorTests
                 !JsonCodec.Text(entry.Parts).Contains("-VALUE-")), "Snapshot became durable conversation");
             // Replay each request's exact input from the event prefix. No live
             // server, collector, or synthetic result is needed during replay.
-            var replay = new Agent(root, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1", deferredTools: true));
+            var replay = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1", deferredTools: true));
             replay.InstallTools();
             int requestIndex = 0;
             foreach (var fact in history.Events())
@@ -130,7 +159,7 @@ internal static partial class ActorTests
             Check(requestIndex == 3, "Replay missed a request");
             foreach (Vendor vendor in Enum.GetValues<Vendor>())
             {
-                var renderer = new Agent(root, new Configuration(vendor, "model-a", "http://127.0.0.1:1"));
+                var renderer = new Agent(root, new Configuration(vendor, vendor == Vendor.Anthropic ? "claude-opus-5" : "model-a", "http://127.0.0.1:1"));
                 renderer.InstallTools();
                 string wire = renderer.Engine().Render(history.View()).ToJsonString();
                 using var body = JsonDocument.Parse(wire);
@@ -158,7 +187,7 @@ internal static partial class ActorTests
             var root = new Application(TextWriter.Null);
             try
             {
-                var agent = new Agent(root, new Configuration(Vendor.Anthropic, "model-a",
+                var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5",
                     $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"), skillSpec: new SkillSpec(folder, "primary"));
                 await agent.SkillManager()!.InitializeAsync();
                 var turn = agent.SendAsync("held snapshot");
@@ -212,7 +241,7 @@ internal static partial class ActorTests
         var root = new Application(TextWriter.Null);
         try
         {
-            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1", deferredTools: true),
+            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1", deferredTools: true),
                 skillSpec: new SkillSpec(folder, "primary"));
             ToolCallPart Call(string name, object args) => new(Guid.NewGuid().ToString("N"),
                 agent.Configuration().Target(), name, JsonSerializer.SerializeToElement(args));
@@ -256,7 +285,7 @@ internal static partial class ActorTests
             var root = new Application(TextWriter.Null);
             try
             {
-                var agent = new Agent(root, new Configuration(Vendor.Anthropic, "model-a",
+                var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5",
                     $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"), skillSpec: new SkillSpec(folder, "primary"));
                 await agent.SkillManager()!.InitializeAsync();
                 var turn = agent.SendAsync("snapshot");
@@ -322,7 +351,7 @@ internal static partial class ActorTests
         var root = new Application(TextWriter.Null);
         try
         {
-            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(root, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"), skillSpec: new SkillSpec(folder, "primary"));
             await agent.SkillManager()!.InitializeAsync();
             var turn = agent.SendAsync("failed transport");

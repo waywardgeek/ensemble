@@ -395,7 +395,7 @@ public sealed partial class Skills
         {
             if (active.Any(skill => skill.Name == name && !skill.Pending))
             {
-                message = "Already loaded: " + name;
+                return RestartAsync(call, cancellation);
             }
             else
             {
@@ -451,5 +451,15 @@ public sealed partial class Skills
         return call.Name == "unload_skill"
             ? StopClientsAsync(name, result)
             : Task.FromResult(result);
+    }
+
+    private async partial Task<ToolResultPart> RestartAsync(ToolCallPart call, CancellationToken cancellation)
+    {
+        // Join teardown before rediscovery or replacement-server preparation.
+        var unload = new ToolCallPart(call.CallID, call.From, "unload_skill", call.Args);
+        var stopped = await ControlAsync(unload, cancellation).ConfigureAwait(false);
+        if (stopped.IsError) return stopped;
+        cancellation.ThrowIfCancellationRequested();
+        return await ControlAsync(call, cancellation).ConfigureAwait(false);
     }
 }

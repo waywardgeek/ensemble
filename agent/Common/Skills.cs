@@ -77,6 +77,7 @@ public sealed partial class Skills
     public partial void RemoveClient(McpClient child);
     internal partial bool Grants(string skill, string tool);
     internal partial Task<ToolResultPart> ControlAsync(ToolCallPart call, CancellationToken cancellation);
+    private partial Task<ToolResultPart> RestartAsync(ToolCallPart call, CancellationToken cancellation);
     private partial Task<ImmutableArray<string>> PrepareAsync(string name,
         ImmutableArray<SkillDefinition> additions, ImmutableDictionary<string, string> values,
         Mcp manager, string workspace, CancellationToken cancellation, bool initial = false);

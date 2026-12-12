@@ -72,8 +72,14 @@ internal static class SkillTests
             var source = manager.Source("read_file");
             Check(source?.Skill == "root", "Later shared grant replaced first enabler");
             long activated = agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded);
+            long unloads = agent.History().Events().Count(value => value.Kind == EventKind.SkillUnloadPending);
             await agent.DispatchAsync(Call("load_skill", new { name = "editing" }));
-            Check(agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded) == activated, "Repeated load duplicated instructions");
+            Check(agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded) == activated + 1, "Active load did not restart the skill");
+            Check(manager.Active().Count(value => value.Name == "editing") == 1 && !manager.Pending("editing"),
+                "Active restart duplicated or revoked its manual");
+            Check(manager.Active().Any(value => value.Name == "helper" && !value.Pending) &&
+                agent.History().Events().Count(value => value.Kind == EventKind.SkillUnloadPending) == unloads + 1,
+                "Active restart revoked its independent dependency");
             var written = await agent.DispatchAsync(Call("write_file", new { path = target, content = "yes" }));
             Check(!written.IsError && File.ReadAllText(target) == "yes", "Enabled real tool did not execute");
             var unload = await agent.DispatchAsync(Call("unload_skill", new { name = "editing" }));
@@ -87,7 +93,7 @@ internal static class SkillTests
             Check(!rewritten.IsError && File.ReadAllText(target) == "again", "Reloaded tool did not execute");
             activated = agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded);
             await agent.DispatchAsync(Call("load_skill", new { name = "editing" }));
-            Check(agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded) == activated, "Repeated reload duplicated activation");
+            Check(agent.History().Events().Count(value => value.Kind == EventKind.SkillLoaded) == activated + 1, "Active reload did not publish a fresh activation");
             await agent.DispatchAsync(Call("unload_skill", new { name = "editing" }));
             await agent.DispatchAsync(Call("unload_skill", new { name = "helper" }));
             Check(!agent.ToolEnabled("list_directory"), "Pending dependency retained grants");
@@ -96,6 +102,7 @@ internal static class SkillTests
                 "Reload did not reactivate its pending dependency");
             Check(manager.Active().Length == 3 && !manager.Pending("helper"), "Reload left duplicate or pending dependency instructions");
             Check((await agent.DispatchAsync(Call("unload_skill", new { name = "root" }))).IsError, "Primary unload accepted");
+            Check((await agent.DispatchAsync(Call("load_skill", new { name = "root" }))).IsError, "Primary restart accepted");
             var other = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1"),
                 skillSpec: new SkillSpec(root, "root"));
             Check(!other.ToolEnabled("write_file"), "Skill grants leaked between Agents");

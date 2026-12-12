@@ -56,7 +56,7 @@ public sealed partial class Configuration
         DisableStreaming = requestPolicy.DisableStreaming;
         RequireToolExplanation = requestPolicy.RequireToolExplanation;
         DeferredTools = requestPolicy.DeferredTools;
-        StubsToolResults = requestPolicy.StubsToolResults;
+        StubsToolResults = requestPolicy.StubsToolResults && Features.Ephemera;
         ToolSchemas = requestPolicy.ToolSchemas;
         MaxOutputTokens = requestPolicy.MaxOutputTokens;
         CacheBreakpoints = requestPolicy.CacheBreakpoints;

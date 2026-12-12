@@ -275,8 +275,9 @@ public sealed partial class Model
         ID = id;
         Name = name;
         Label = label;
-        Features = features;
-        RequestPolicy = (requestPolicy ?? new ModelRequestPolicy()).ForModel(parent.Surface, features);
+        Features = Engine.ConstrainEphemera(
+            parent.Surface == Surface.Messages ? global::Ensemble.Vendor.Anthropic : global::Ensemble.Vendor.OpenAI, Name, features);
+        RequestPolicy = (requestPolicy ?? new ModelRequestPolicy()).ForModel(parent.Surface, Features);
         ServingContextTokens = servingContextTokens;
         graphGate = parent.graphGate;
         parent.AddModel(this);

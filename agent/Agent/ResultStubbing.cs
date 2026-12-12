@@ -84,6 +84,10 @@ public sealed partial class Agent
     {
         var cuts = pendingResultStubs;
         pendingResultStubs = [];
+        // History cleanup must also work after the selected Model is destroyed.
+        // The mailbox-owned projection still reflects the latest selection;
+        // validating a live inference relationship here would break teardown.
+        if (!configuration.Features.Ephemera) return;
         foreach (var cut in cuts)
         {
             Record(cut);

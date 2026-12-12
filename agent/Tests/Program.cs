@@ -71,7 +71,7 @@ static void Refuses(Action operation)
 static JsonElement J(string text) { using var d = JsonDocument.Parse(text); return d.RootElement.Clone(); }
 static Provenance Origin(Vendor vendor = Vendor.Anthropic, string model = "model-a") => new Configuration(vendor, model, "http://127.0.0.1").Target();
 static ToolCallPart Call(string id = "a", Vendor vendor = Vendor.Anthropic) => new(id, Origin(vendor), "read_file", J("{\"n\":9007199254740993,\"path\":\"x\"}"));
-static Agent NewAgent(Application app, Vendor vendor = Vendor.Anthropic, string url = "http://127.0.0.1", string resolved = "model-a") => new(app, new Configuration(vendor, "model-a", url, "dummy-local-only", resolved));
+static Agent NewAgent(Application app, Vendor vendor = Vendor.Anthropic, string url = "http://127.0.0.1", string resolved = "model-a") => new(app, new Configuration(vendor, resolved, url, "dummy-local-only", resolved));
 static string Wire(Vendor vendor, Context context, string model = "model-a")
 {
     var app = new Application(TextWriter.Null);
@@ -112,6 +112,7 @@ try
         await AsyncCase("Configured endpoint has no retained cookie authority", MeterTests.ModelEndpointCookies);
         await AsyncCase("Configured request projection and explicit authentication", MeterTests.ConfiguredProjection);
         await AsyncCase("Configured Chat SSE tool round trip", MeterTests.ConfiguredStreamingTools);
+        await AsyncCase("Configured Messages and Gemini incremental observations", MeterTests.ConfiguredProviderStreaming);
         await AsyncCase("Configured Chat SSE interruption and failure", MeterTests.ConfiguredStreamingFailures);
         if (args.Length != 0)
         {
@@ -164,6 +165,16 @@ try
     {
         CheckCase("Recorded times survive reduction, snapshot and legacy replay", PersistenceTests.RecordedTime);
         await AsyncCase("Observation timing ends before independent Job completion", GuiCoreTests.ObservationTiming);
+        Console.WriteLine($"{passed} passed, {failures} failed");
+        return failures == 0 ? 0 : 1;
+    }
+    if (args is ["--ephemera-tests"])
+    {
+        await AsyncCase("Provider parser preserves empty tool arguments", StreamingTests.Parser);
+        await AsyncCase("No-ephemera inputs refuse before History mutation", ActorTests.NoEphemeraInputs);
+        await AsyncCase("No-ephemera snapshots refuse before external effects", ActorTests.NoEphemeraAutomaticSnapshots);
+        await AsyncCase("No-ephemera model retains handoff continuation", ActorTests.HandoffContinuation);
+        await AsyncCase("No-ephemera model permits explicit manual clearing", ActorTests.ManualToolClear);
         Console.WriteLine($"{passed} passed, {failures} failed");
         return failures == 0 ? 0 : 1;
     }
@@ -1113,6 +1124,8 @@ CheckCase("Chapter 14 total reduction and strict unknown-event refusal", Reducti
 await AsyncCase("handoff waits for batch and replaces older notes", ActorTests.HandoffBatch);
 CheckCase("Chapter 14 handoff snapshot-only replay", HandoffTests.Replay);
 await AsyncCase("Chapter 14 interrupted handoff pairs tail and preserves Job", ActorTests.InterruptedHandoff);
+await AsyncCase("No-ephemera inputs refuse before History mutation", ActorTests.NoEphemeraInputs);
+        await AsyncCase("No-ephemera snapshots refuse before external effects", ActorTests.NoEphemeraAutomaticSnapshots);
 await AsyncCase("Chapter 14 manual clear waits for outcomes and preserves context/Jobs", ActorTests.ManualToolClear);
 CheckCase("Chapter 14 journal primary and backup recovery", JournalTests.Recovery);
 CheckCase("Chapter 14 first-session journal and torn-tail recovery", JournalTests.TornAndInvalid);
@@ -1269,7 +1282,7 @@ await AsyncCase("Chapter 3 tools and loop", () => ToolTests.Run(temp));
         var app = new Application(TextWriter.Null);
         try
         {
-            var a = NewAgent(app);
+            var a = NewAgent(app, resolved: "claude-opus-5");
             a.SetEphemeral("old");
             a.SetEphemeral("new");
             Check(a.History().View().Dialogue.Length == 0 && JsonCodec.Text(a.History().View().Ephemeral) == "new", "one pending slot");
@@ -1459,7 +1472,7 @@ await AsyncCase("Chapter 3 tools and loop", () => ToolTests.Run(temp));
             var app = new Application(TextWriter.Null);
             try
             {
-                var a = NewAgent(app, vendor, "http://127.0.0.1:" + port);
+                var a = NewAgent(app, vendor, "http://127.0.0.1:" + port, resolved: vendor == Vendor.Anthropic ? "claude-opus-5" : "model-a");
                 a.SetEphemeral("ONCE_ONLY");
                 // One admission survives the refusal; request-local ephemera
                 // are consumed by the failed attempt, not restored for retry.

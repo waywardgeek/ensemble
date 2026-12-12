@@ -141,6 +141,9 @@ public sealed partial class Agent
                 throw new ArgumentException("Unknown input kind.");
             }
             ArgumentNullException.ThrowIfNull(message.Input.Text);
+            if (message.Input.Kind == InputKind.Ephemeral &&
+                !Configuration().Features.Ephemera)
+                throw new InvalidOperationException("The selected model does not support ephemera.");
             ValidateInputImages(message.Input);
             if (!message.Input.Images.IsDefaultOrEmpty)
                 ValidateAdditionalImages(message.Input.Parts());

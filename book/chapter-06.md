@@ -362,6 +362,35 @@ A new wire format needs parser work and evidence, not merely another table row.
 
 ---
 
+### Concrete ephemera is a model capability
+
+`ModelFeatures.Ephemera` controls the concrete `Context.Ephemeral` representation,
+not every change to conversation context. Existing non-Anthropic configurations
+retain the compatible default; an explicit `ephemera: false` disables it on any
+provider. Anthropic support is a known-legacy allowlist ending at Opus 5. Newer
+and unknown Claude wire IDs fail closed, including provider-qualified IDs and
+configured aliases. Normalization uses the actual model identity; an explicit
+true flag cannot override that boundary.
+
+Reject direct ephemeral input before recording History, and reject automatic MCP
+snapshot collection before invoking external tools. Recheck snapshot completion
+after model switches. Rendering rejects a nonempty ephemeral array as a final
+backstop, but ordinary request instructions—including skill instructions—remain
+valid. Effective automatic tool-result stubbing combines the user preference with
+the capability; a staged automatic cut must recheck it at commit. Full results
+therefore survive ordinary turns on incapable models. Skills and incremental
+skill discovery are unchanged. `micro_handoff`, explicit manual tool clearing,
+goals and ordinary memory/context management remain available. A handoff or an
+explicit user-controlled cut can still retire results. Secret redaction and
+Anthropic `cache_control: ephemeral` markers are different mechanisms.
+
+Messages streaming also distinguishes an empty argument delta from malformed
+JSON. A tool block can start with `input: {}` and receive `partial_json: ""`.
+At block stop, parse accumulated arguments only when their length is nonzero;
+otherwise retain the initial input. Nonempty malformed arguments still fail.
+The protocol-equivalence fixture retains this event sequence alongside normal
+nonempty tool arguments.
+
 ## 6.8 Three records, three purposes
 
 **History** retains complete events. Deltas never become extra dialogue or

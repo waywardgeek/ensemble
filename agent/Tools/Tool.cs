@@ -304,7 +304,7 @@ public sealed partial class Tool
                 name = kind == ToolKind.LoadSkill ? "load_skill" : "unload_skill";
                 Field("name", "string", "Exact skill name.", true);
                 description = kind == ToolKind.LoadSkill
-                    ? "Activate an offered skill and its dependencies."
+                    ? "Load a skill and its dependencies. An active nonprimary skill is unloaded first, stopping its servers, then loaded again; failure leaves it unloaded. Active primary skills cannot be restarted."
                     : "Revoke a skill’s tools now while retaining its recorded instruction manual.";
                 break;
             case ToolKind.WaitForJob:

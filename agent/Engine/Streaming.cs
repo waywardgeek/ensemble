@@ -352,7 +352,9 @@ public sealed partial class Engine
         if (type == "content_block_stop")
         {
             state.OpenBlocks.Remove(id);
-            if (state.Arguments.TryGetValue(id, out string? args))
+            // An argumentless tool may send an empty delta after input: {}.
+            // Keep that initial input; nonempty argument streams must still parse.
+            if (state.Arguments.TryGetValue(id, out string? args) && args.Length > 0)
             {
                 current["input"] = JsonNode.Parse(args);
             }

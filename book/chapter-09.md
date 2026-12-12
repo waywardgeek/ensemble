@@ -255,10 +255,13 @@ activation, not a new conversation event.
 A successful load performs these steps on the Agent's actor:
 
 1. Refresh the catalog where permitted and require an eligible loadable name
-   under the discovery and launch rules above. An already active name is an
-   idempotent success only while it is not pending unload. A pending name is
-   reloadable: resolve it and any pending dependencies again, render a fresh
-   snapshot, and publish the activation only after validation succeeds.
+   under the discovery and launch rules above. Loading an already active
+   nonprimary skill first performs its normal unload and joins owned-server
+   teardown, then loads it again. This is a restart, not an idempotent no-op.
+   Active primary skills remain protected from unload and restart. A pending
+   name loads normally: resolve it and any pending dependencies again, render a
+   fresh snapshot, and publish only after validation succeeds. If restart fails
+   after revocation, leave the skill unloaded; do not revive stale authority.
 2. Resolve dependencies first, checking the entire closure before publication.
 3. Calculate the prospective active names, grants, and discoverable manuals.
 4. Render all new bodies against that prospective snapshot.

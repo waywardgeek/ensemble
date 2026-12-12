@@ -149,6 +149,15 @@ A GUI must listen before a browser-backed primary can connect. `RequiresBrowserS
 
 ### Unload and persistence
 
+`load_skill` on an active nonprimary skill performs unload first and awaits full
+server teardown before rediscovery and preparation. This intentionally interrupts
+the selected skill's server lifetime; it cannot undo remote effects already
+accepted. Independently active dependencies are not restarted. If preparation
+fails or cancellation arrives after teardown, the selected skill remains revoked.
+The caller need not remember a separate `unload_skill`, but repeated load is no
+longer harmless or idempotent. The tool description must disclose that behavior.
+
+
 Unloading closes the selected skill's clients, processes, and remote Tools immediately. The manual's pending-unload state remains under the earlier chapter's conversation policy; retaining a manual does not retain executable authority. Independently owned dependency connections are not destroyed merely because another skill used them.
 
 An immediate reload must follow preparation and commit again, not return

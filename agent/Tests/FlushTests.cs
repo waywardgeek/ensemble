@@ -31,7 +31,7 @@ internal static partial class ActorTests
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 "http://127.0.0.1:" + port, "dummy"));
             await agent.PostAsync(new AgentInput(InputKind.Pause));
             var answer = agent.SubmitAsync([new TextPart("queued")]);

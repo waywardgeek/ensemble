@@ -17,7 +17,7 @@ internal static class ResultStubbingTests
         var app = new Application(TextWriter.Null);
         try
         {
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1", stubsToolResults: true));
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1", stubsToolResults: true));
             _ = new Tool(agent, ToolKind.KeepToolResults);
             agent.SetContextByteBudget(1);
             Check(agent.ContextByteBudget() == 1, "Positive target was not retained");
@@ -51,7 +51,7 @@ internal static class ResultStubbingTests
             var custom = new Agent(app, agent.Configuration());
             _ = new Tool(custom, "keep_tool_results", "Not the control", args, (job, values, cancellation) => Task.FromResult("custom"));
             Check(custom.SelectImmediateCuts(keep, 3, 0).Length == 1, "Same-named custom tool gained control semantics");
-            var ordinary = new Agent(app, new Configuration(Vendor.Anthropic, "model-a", "http://127.0.0.1:1"));
+            var ordinary = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5", "http://127.0.0.1:1"));
             ordinary.InstallTools();
             Check(ordinary.Tools().All(tool => tool.Name() != "keep_tool_results"), "Opt-out installed keep control");
             try
@@ -70,7 +70,7 @@ internal static class ResultStubbingTests
                 {
                     foreach (bool enabled in new[] { false, true })
                     {
-                        var configured = new Agent(app, new Configuration(vendor, "model-a", "http://127.0.0.1:1",
+                        var configured = new Agent(app, new Configuration(vendor, vendor == Vendor.Anthropic ? "claude-opus-5" : "model-a", "http://127.0.0.1:1",
                             deferredTools: vendor == Vendor.Anthropic, stubsToolResults: enabled),
                             skillSpec: new SkillSpec(directory, "primary"));
                         Check(configured.ToolEnabled("keep_tool_results") == enabled, "Startup keep grant differs from selected policy");
@@ -100,7 +100,7 @@ internal static partial class ActorTests
 {
     public static async Task OnceOnlyResultStubbing()
     {
-        foreach (string scenario in new[] { "ordinary", "stub", "keep", "invalid", "custom", "disabled", "keep-large" })
+        foreach (string scenario in new[] { "ordinary", "stub", "keep", "invalid", "custom", "disabled", "keep-large", "no-ephemera" })
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -117,7 +117,7 @@ internal static partial class ActorTests
             bool stubPolicy = optIn && scenario != "disabled";
             try
             {
-                var config = new Configuration(Vendor.Anthropic, "model-a",
+                var config = new Configuration(Vendor.Anthropic, "claude-opus-5",
                     $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", stubsToolResults: optIn);
                 Agent Create()
                 {
@@ -252,7 +252,7 @@ internal static partial class ActorTests
         var app = new Application(TextWriter.Null);
         try
         {
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5",
                 $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", stubsToolResults: true));
             _ = new Tool(agent, ToolKind.KeepToolResults);
             var schema = JsonSerializer.SerializeToElement(new { type = "object", properties = new { }, additionalProperties = false });

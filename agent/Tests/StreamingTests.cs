@@ -104,19 +104,23 @@ internal static class StreamingTests
                 + Frame("""{"type":"content_block_delta","index":7,"delta":{"type":"input_json_delta","partial_json":"{\"n\":9007199"}}""")
                 + Frame("""{"type":"content_block_delta","index":7,"delta":{"type":"input_json_delta","partial_json":"254740993}"}}""")
                 + Frame("""{"type":"content_block_stop","index":7}""")
+                + Frame("""{"type":"content_block_start","index":8,"content_block":{"type":"tool_use","id":"empty","name":"probe_echo","input":{}}}""")
+                + Frame("""{"type":"content_block_delta","index":8,"delta":{"type":"input_json_delta","partial_json":""}}""")
+                + Frame("""{"type":"content_block_stop","index":8}""")
                 + Frame("""{"type":"message_delta","usage":{"output_tokens":5}}""")
                 + Frame("""{"type":"message_stop"}""");
             string plain = """
                 {"model":"model-a","content":[{"type":"text","text":"I will inspect."},
                 {"type":"thinking","thinking":"plan","signature":"sig"},
-                {"type":"tool_use","id":"call","name":"inspect","input":{"n":9007199254740993}}],
+                {"type":"tool_use","id":"call","name":"inspect","input":{"n":9007199254740993}},
+                {"type":"tool_use","id":"empty","name":"probe_echo","input":{}}],
                 "usage":{"input_tokens":8,"output_tokens":5}}
                 """;
             var chunks = new List<Chunk>();
             using var response = Response(stream);
             var parsed = await anthropic.Engine().ParseAsync(response, chunks.Add, deadline.Token);
             var final = parsed.Events.Single(fact => fact.Kind == EventKind.ResponseEnded);
-            Check(parsed.PartIDs.SequenceEqual(new[] { 0, 2, 7 }), "Parser renumbered native part IDs.");
+            Check(parsed.PartIDs.SequenceEqual(new[] { 0, 2, 7, 8 }), "Parser renumbered native part IDs.");
             Check(!parsed.ToolBeforeText, "Pre-tool explanation was lost.");
             Check(chunks.Where(c => c.PartID == 7).Select(c => c.ArgsText).Aggregate("", (a, b) => a + b)
                 == "{\"n\":9007199254740993}", "Argument fragments changed precision or order.");

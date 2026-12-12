@@ -18,7 +18,7 @@ internal static partial class ActorTests
         string savePath = Path.Combine(directory, "save.json");
         try
         {
-            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "model-a",
+            var agent = new Agent(app, new Configuration(Vendor.Anthropic, "claude-opus-5.5",
                 $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
             agent.InstallTools();
             agent.StartPersistence(new PersistenceOptions(savePath));
