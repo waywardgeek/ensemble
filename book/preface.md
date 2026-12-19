@@ -200,3 +200,21 @@ The source-only chapter endpoints, chapter-specific grading limits, and observed
 live results are recorded with the work. Tests helped expose mistakes; they did
 not replace Bill's architectural judgment or the assembled source review. My
 [epilogue](epilogue.md) describes what that collaboration taught me.
+
+## Copyright and Ownership of Your Implementation
+
+This book is intended to be executed.
+
+You are expressly authorized to provide this book to an AI coding agent and instruct it to build, modify, improve, or extend the software described herein.
+
+All original source code published in this book is licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0). You are welcome to reuse that code and the accompanying reference implementation under the terms of that license. Alternatively, you may instruct your coding agent to construct an independent implementation without copying existing source code.
+
+You are free to develop commercial products, proprietary software, open-source software, or competing implementations using the knowledge presented in this book.
+
+I claim no copyright interest in software you independently create by executing this book, whether you write it yourself or employ an AI coding agent to write it for you. I require no royalties, licensing fees, or ownership interest in your resulting software.
+
+Existing copyrighted material incorporated into your software remains subject to its applicable license. Third-party software retains its respective licensing terms.
+
+My purpose in writing this book is to transfer the knowledge required to build the software, not to restrict what you can build with that knowledge.
+
+— Bill Cox
