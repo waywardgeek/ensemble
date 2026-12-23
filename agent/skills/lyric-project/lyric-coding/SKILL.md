@@ -118,3 +118,23 @@ This code teaches students; clarity, comments, and readable layout are requireme
 - **Review as a teacher.** Before calling a chapter complete, read its declarations and main execution paths as a new student would. Can the student identify the authoritative facts, follow the parent paths, see both ends of each relationship change, and understand failures and cleanup without guessing? Correct missing explanations and dense code before advancing.
 
 Keep comments accurate as the implementation changes. Preserve useful rationale. Fewer lines are not a goal: choose the simplest adequate design and give its explanation enough space. These standards also apply to examples and tests, not just production code.
+
+## 12. Make Lyric compiler errors actionable
+
+Write diagnostics so a programmer or LLM can choose the next edit or command
+without reading the compiler source. Identify what failed and why. Give the
+error code and the most precise available location (file, line and column for
+source; actual path or option for other failures). Name the relevant symbol,
+import or value. Show expected versus actual facts or a related declaration
+when that explains the conflict.
+
+Suggest a concrete correction when the evidence supports it. If intent is
+uncertain, give a conditional hint or the next thing to check, not a guess
+presented as fact. For example, if `main.ly` was read but `import json.common`
+failed, point to that import and show the directory tried. If `json` is an
+external application dependency, suggest `--root json PATH`. Do not imply
+that `main.ly` was unreadable or invent an installation path.
+
+When changing a diagnostic, reproduce the failure and check the actual stderr.
+Would the reader know what to fix? A nonzero exit or error code alone cannot
+answer that question.
