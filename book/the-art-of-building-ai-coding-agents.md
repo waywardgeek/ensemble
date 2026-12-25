@@ -17612,6 +17612,19 @@ error; those failures supplied no cache measurement. The [probe record](../docs/
 contains the receipts and reproduction details. That retest gave no evidence
 that the problem had been fixed then; it says nothing about a later service revision.
 
+**December 23, 2026 — public OAuth recheck.** An initial CLI trial showed
+one cache hit, but extra requests and changing instructions made the comparison
+inconclusive. We then sent ten streaming requests to the public Responses
+endpoint with `gpt-6.3-astra` in one growing synthetic conversation. We kept
+`store: false` and the same `prompt_cache_key`, verified that each request
+preserved the previous input prefix, and waited three seconds between turns.
+
+All ten completed. Each reported **zero cached tokens**. Input grew from
+21,067 to 80,854 tokens. Each of the last three turns added just 19 tokens,
+yet none reported reuse of the preceding 80,000-plus tokens. Look for sustained
+reuse across turns, not just an occasional hit. We did not retest Codex or
+establish why the public route reported no reuse in this run.
+
 Changing the address alone is insufficient. Ensemble's public OAuth grant
 and Codex's sign-in belong to different access paths. The documented third-party
 flow uses the public Responses endpoint. The earlier workaround used a separate
