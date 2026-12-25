@@ -2258,3 +2258,19 @@ running dollar balance. The pricing, Responses and memory-accounting regressions
 cover thresholds, provider stream metadata, mixed lifetimes, missing evidence,
 auxiliary imports and old receipts. These are local checks against published
 standard rates, not confirmation of account charges, live tiers or GUI acceptance.
+
+## Recovering from refused exact edits
+
+Cadence's mismatched indentation was correctly refused. The problem was the
+cost of recovering: the old result distinguished missing from repeated text
+but didn't locate either. The dispatcher regression first failed because the
+refusal had no candidate lines. Chapter 3 now separates bounded, read-authorized
+suggestions from exact matching. Shared lines can be misleading or absent;
+no candidate grants permission to write.
+
+Scripts doing several guarded changes also need one original snapshot. The
+native batch plans exact sites before mutation, reports all rejected guards
+and checks overlapping ranges. Dispatcher tests compare bytes after refusal,
+including two overlapping matches in `aaa`, and check original coordinates,
+adjacency, deletion and evidence with and without a reader. The guarantee is
+all-or-none guard validation for one file, not recovery after a failed write.

@@ -410,6 +410,7 @@
   - [Immediate reload after skill revocation](#immediate-reload-after-skill-revocation)
   - [Loading an active skill now restarts it](#loading-an-active-skill-now-restarts-it)
   - [Frontier model catalog refresh](#frontier-model-catalog-refresh)
+  - [Recovering from refused exact edits](#recovering-from-refused-exact-edits)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -3829,7 +3830,7 @@ while a missing field or `null` is not one.
 | --- | --- | --- |
 | `run_command` | `command` string | fresh blocking shell; report stdout, stderr and exit code separately; optional `cwd` string applies only to that call |
 | `read_file` | `path` string | `start_line`, `end_line` integers: one-based inclusive range; `max_output_bytes` positive integer budgets numbered complete lines and continuation together |
-| `edit_file` | `path`, `old_text`, `new_text` strings | exact unique nonempty anchor; refuse zero or multiple matches without writing (§3.5) |
+| `edit_file` | `path` and either `old_text`, `new_text` strings or `edits` (1–64 such pairs) | exact unique nonempty anchors in the original; any failure or overlap refuses all (§3.5) |
 | `search_files` | `path`, `pattern` strings | `context_lines` integer, default 0; optional `exclude` glob array (see below); matching lines use `path:line:text`, context lines `path-line-text`; merge overlapping or adjacent windows and separate groups with `--` |
 | `write_file` | `path`, `content` strings | `overwrite` boolean permits replacement; `append` boolean preserves existing bytes and adds content without requiring overwrite |
 | `list_directory` | `path` string | list the immediate entries, rather than recursively filling the response |
@@ -3997,6 +3998,41 @@ policy. Add focused tests for empty, missing, repeated and overlapping anchors,
 requiring unchanged bytes on refusal. A refusal should name the path and explain
 that the model must read and choose an exact unique anchor. Declining to guess
 is useful only if the model can understand what to do next.
+
+### Several guards, one file
+
+Suppose the file contains `left gap right`. This request swaps the ends:
+
+```json
+{"path":"sample.txt","edits":[{"old_text":"left","new_text":"right"},{"old_text":"right","new_text":"left"}]}
+```
+
+A sequence of independent edits would create two `right` sites before the
+second search. Instead, open one sandbox handle and read once. Accept either
+the original single pair or a nonempty array of at most 64 pairs, never both.
+Check each object's fields: a missing replacement is an error; an explicit
+empty string is a deletion. Search the **original** text for each anchor,
+advancing one character after the first hit to test uniqueness. Keep the
+one-based guard number and the half-open interval of each unique site.
+
+Sort by start. Compare each site to every following site starting before its
+end: adjacency is legal, nesting isn't. Mark both sides of each conflict.
+Return all failed guard numbers and reasons before any optional excerpts.
+No truncation or write occurs on a failed guard. On success copy untouched
+gaps and replacements in order, append the tail and rewrite through the same
+handle. This protects against reopening a swapped path. It is not crash-safe
+replacement or isolation from other writers.
+
+Keep hints out of the planner. With native read authority, show up to four
+ambiguous sites with line, UTF-16 column and escaped context. For a short
+missing anchor try aligning on a shared trimmed line and showing the first
+difference, including space counts when just indentation changed. A plausible
+candidate need not be the intended site; never use it to apply the edit.
+Hints are bounded and may be absent. Failed operations produce no edit
+evidence. Successful batches can use one bounded before/after span from the
+first change through the last. Withhold that span without read access because
+it can contain unedited source. Exercise this extension in the native tool
+tests; the historical grader doesn't certify batch behavior.
 
 ## 3.6 What you have now
 
@@ -23162,6 +23198,22 @@ running dollar balance. The pricing, Responses and memory-accounting regressions
 cover thresholds, provider stream metadata, mixed lifetimes, missing evidence,
 auxiliary imports and old receipts. These are local checks against published
 standard rates, not confirmation of account charges, live tiers or GUI acceptance.
+
+## Recovering from refused exact edits
+
+Cadence's mismatched indentation was correctly refused. The problem was the
+cost of recovering: the old result distinguished missing from repeated text
+but didn't locate either. The dispatcher regression first failed because the
+refusal had no candidate lines. Chapter 3 now separates bounded, read-authorized
+suggestions from exact matching. Shared lines can be misleading or absent;
+no candidate grants permission to write.
+
+Scripts doing several guarded changes also need one original snapshot. The
+native batch plans exact sites before mutation, reports all rejected guards
+and checks overlapping ranges. Dispatcher tests compare bytes after refusal,
+including two overlapping matches in `aaa`, and check original coordinates,
+adjacency, deletion and evidence with and without a reader. The guarantee is
+all-or-none guard validation for one file, not recovery after a failed write.
 
 ---
 

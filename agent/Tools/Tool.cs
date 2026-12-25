@@ -159,10 +159,22 @@ public sealed partial class Tool
                 break;
             case ToolKind.EditFile:
                 name = "edit_file";
-                description = "Replace one exact unique nonempty old_text anchor. Zero or multiple sites refuse without changing bytes; read and narrow the anchor.";
+                description = "Supply old_text and new_text OR edits. Every nonempty anchor must match exactly once in the original file. Any failed guard or overlap refuses the whole edit. Diagnostic hints never authorize a match.";
                 Field("path", "string", "File path.", true);
-                Field("old_text", "string", "Exact nonempty anchor.", true);
-                Field("new_text", "string", "Replacement text, possibly empty.", true);
+                Field("old_text", "string", "Exact nonempty anchor.");
+                Field("new_text", "string", "Required replacement text, possibly empty.");
+                Field("edits", "array", "1–64 guarded replacements in this file, instead of the single pair.");
+                properties["edits"]!["items"] = new JsonObject
+                {
+                    ["type"] = "object",
+                    ["properties"] = new JsonObject
+                    {
+                        ["old_text"] = properties["old_text"]!.DeepClone(),
+                        ["new_text"] = properties["new_text"]!.DeepClone()
+                    },
+                    ["required"] = new JsonArray("old_text", "new_text"),
+                    ["additionalProperties"] = false
+                };
                 break;
             case ToolKind.Submit:
                 name = "submit";

@@ -171,6 +171,52 @@ internal static class ToolTests
             })).IsError, "unique edit succeeds");
             Check(File.ReadAllText(file) == "done", "actual replacement");
 
+            async Task RefuseEdit(object request, params string[] details)
+            {
+                var original = File.ReadAllBytes(file);
+                var result = await Call("edit_file", request);
+                Check(result.IsError && result.FileEvidence is null && original.SequenceEqual(File.ReadAllBytes(file)),
+                    "refusal must preserve bytes and produce no edit evidence");
+                foreach (var detail in details) Check(Text(result).Contains(detail), "missing " + detail + ": " + Text(result));
+            }
+            object Guard(string old_text, string new_text) => new { old_text, new_text };
+            File.WriteAllText(file, "aaa");
+            await RefuseEdit(new { path = file, old_text = "aa", new_text = "x" }, "column 1", "column 2");
+            await RefuseEdit(new { path = file, old_text = "aaa" }, "new_text");
+            File.WriteAllText(file, "first\n    return result");
+            await RefuseEdit(new { path = file, old_text = "first\n  return result", new_text = "ok" },
+                "lines 1–2", "expected 2 spaces, found 4", "File unchanged");
+            File.AppendAllText(file, "\nsecond\n    return result");
+            await RefuseEdit(new { path = file, old_text = " return result", new_text = "ok" },
+                "line 2", "line 4", "first", "second");
+            await RefuseEdit(new { path = file, edits = new[] { Guard("first", "created"), Guard("created", "x"),
+                Guard("return", "y"), Guard("second", "z"), Guard("eco", "") } },
+                "#2: no match", "#3: multiple matches", "#4: overlap", "#5: overlap");
+            await RefuseEdit(new { path = file, edits = new[] { new { old_text = "first" } } }, "new_text");
+            await RefuseEdit(new { path = file, edits = Array.Empty<object>() });
+            await RefuseEdit(new { path = file, old_text = "first", new_text = "x", edits = new[] { Guard("second", "y") } });
+            File.WriteAllText(file, "left gap right");
+            var ends = new { path = file, edits = new[] { Guard("left", "L"), Guard("right", "R") } };
+            var span = await Call("edit_file", ends);
+            Check(span.FileEvidence?.Removed?.Text == "left gap right" && span.FileEvidence.Content.Text == "L gap R",
+                "batch evidence must cover both edits and the unchanged gap");
+            File.WriteAllText(file, "left private right");
+            agent.RemoveTool(wrongReceiver);
+            try
+            {
+                var denied = await Call("edit_file", new { path = file, old_text = " ", new_text = "x" });
+                Check(denied.IsError && !Text(denied).Contains("private"), "edit-only diagnostics disclosed source");
+                var limited = await Call("edit_file", ends);
+                Check(!limited.IsError && limited.FileEvidence is null && File.ReadAllText(file) == "L private R",
+                    "edit-only batch disclosed the gap or failed to edit");
+            }
+            finally { agent.AddTool(wrongReceiver); }
+            File.WriteAllText(file, "ab\r\nthird");
+            var batch = await Call("edit_file", new { path = file, edits = new[] {
+                Guard("third", ""), Guard("b", "a"), Guard("a", "long b") } });
+            Check(!batch.IsError && batch.FileEvidence is { StartLine: 1, StartColumn: 1 } &&
+                File.ReadAllBytes(file).SequenceEqual(Encoding.UTF8.GetBytes("long ba\r\n")), "original positions, adjacency and deletion");
+
             File.WriteAllText(file, "one\nneedle\nthree\nfour\nneedle\nsix\nseven\neight\nneedle\nten\n");
             var search = Text(await Call("search_files", new
             {

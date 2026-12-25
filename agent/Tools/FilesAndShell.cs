@@ -402,16 +402,87 @@ public sealed partial class Tool
             fileEvidence: evidence);
     }
 
+    // Diagnostic-only. Keep output bounded even for minified files and escape controls.
+    private static string Preview(ReadOnlySpan<char> line)
+    {
+        int n = Math.Min(96, line.Length);
+        if (n > 0 && char.IsHighSurrogate(line[n - 1])) n--;
+        return JsonSerializer.Serialize(line[..n].ToString()) + (n < line.Length ? "…" : "");
+    }
+
+    private static string MatchHint(string text, string anchor, int position)
+    {
+        var result = new StringBuilder();
+        for (int count = 0; position >= 0 && count < 4; count++)
+        {
+            int line = 1 + text.AsSpan(0, position).Count('\n');
+            int start = position == 0 ? 0 : text.LastIndexOf('\n', position - 1) + 1;
+            int left = Math.Max(0, position - 48);
+            result.AppendLine($"line {line}, column {position - start + 1}: {Preview(text.AsSpan(left))}");
+            position = text.IndexOf(anchor, position + 1, StringComparison.Ordinal);
+        }
+        if (position >= 0) result.AppendLine("Additional matches omitted.");
+        return result.ToString();
+    }
+
+    // Use a distinctive shared line (ignoring surrounding whitespace) to align
+    // a short comparison. No candidate position is returned to the edit planner.
+    private static string CandidateHint(string text, string anchor)
+    {
+        if (anchor.Length > 8192 || anchor.AsSpan().Count('\n') >= 32) return "";
+        var expected = anchor.Split('\n');
+        int best = -1, score = 0;
+        for (int i = 0; i < expected.Length; i++)
+        {
+            string key = expected[i].Trim();
+            if (key.Length <= score) continue;
+            int hit = text.IndexOf(key, StringComparison.Ordinal);
+            if (hit < 0) continue;
+            int start = hit == 0 ? 0 : text.LastIndexOf('\n', hit - 1) + 1;
+            for (int back = 0; back < i && start > 0; back++)
+                start = start == 1 ? 0 : text.LastIndexOf('\n', start - 2) + 1;
+            best = start;
+            score = key.Length;
+        }
+        if (best < 0) return "";
+        int first = text.AsSpan(0, best).Count('\n') + 1;
+        string difference = "";
+        int last = first;
+        for (int i = 0; i < expected.Length && best <= text.Length; i++)
+        {
+            int end = text.IndexOf('\n', best);
+            if (end < 0) end = text.Length;
+            var actual = text.AsSpan(best, end - best);
+            var wanted = expected[i].AsSpan();
+            last = first + i;
+            if (difference.Length == 0 && !actual.SequenceEqual(wanted))
+            {
+                var a = wanted.TrimStart(' ');
+                var b = actual.TrimStart(' ');
+                string why = a.SequenceEqual(b)
+                    ? $"indentation on line {last}: expected {wanted.Length - a.Length} spaces, found {actual.Length - b.Length}"
+                    : $"difference on line {last}";
+                difference = $"{why}\n- {Preview(wanted)}\n+ {Preview(actual)}";
+            }
+            best = end + 1;
+        }
+        string range = first == last ? $"line {first}" : $"lines {first}–{last}";
+        return $"Possible candidate at {range}: {difference}";
+    }
+
+    private readonly record struct EditSite(int Number, int Start, int End, string Replacement);
+
     private ToolResultPart EditFile(ToolCallPart call)
     {
         var args = call.Args;
         var path = String(args, "path");
-        var oldText = String(args, "old_text");
-        var replacement = String(args, "new_text");
-        if (oldText.Length == 0)
-        {
-            throw new ArgumentException("old_text is empty for " + path + "; read the file and choose a nonempty unique anchor.");
-        }
+        bool batch = args.TryGetProperty("edits", out var edits);
+        if (batch && (args.TryGetProperty("old_text", out _) || args.TryGetProperty("new_text", out _)
+            || edits.GetArrayLength() is < 1 or > 64))
+            throw new ArgumentException("Supply one old_text/new_text pair OR 1–64 edits. File unchanged.");
+        JsonElement[] guards = batch ? edits.EnumerateArray().ToArray() : [args];
+        var owner = Parent();
+        bool showSource = owner.Tools().Any(tool => tool.kind == ToolKind.ReadFile) && owner.ToolEnabled("read_file");
         // Read and replace through one handle. A swapped directory entry must
         // not redirect the write after the anchor was checked in another file.
         using var stream = Parent().Sandbox().OpenFile(path, FileMode.Open, FileAccess.ReadWrite);
@@ -420,23 +491,73 @@ public sealed partial class Tool
         {
             text = reader.ReadToEnd();
         }
-        var first = text.IndexOf(oldText, StringComparison.Ordinal);
-        if (first < 0)
+        var sites = new List<EditSite>();
+        var errors = new SortedDictionary<int, string>();
+        var hints = new StringBuilder();
+        for (int index = 0; index < guards.Length; index++)
         {
-            throw new ArgumentException("old_text has no match in " + path + "; read the file and choose an exact anchor.");
+            var guard = guards[index];
+            int number = index + 1;
+            if (guard.ValueKind != JsonValueKind.Object || !guard.TryGetProperty("old_text", out var oldValue)
+                || !guard.TryGetProperty("new_text", out var newValue) || oldValue.ValueKind != JsonValueKind.String
+                || newValue.ValueKind != JsonValueKind.String || (batch && guard.EnumerateObject().Count() != 2))
+            {
+                errors[number] = "expected old_text and new_text strings only";
+                continue;
+            }
+            string anchor = oldValue.GetString()!;
+            if (anchor.Length == 0)
+            {
+                errors[number] = "old_text is empty";
+                continue;
+            }
+            int first = text.IndexOf(anchor, StringComparison.Ordinal);
+            // Advance one character, not one anchor: aa occurs twice in aaa.
+            if (first < 0 || text.IndexOf(anchor, first + 1, StringComparison.Ordinal) >= 0)
+            {
+                errors[number] = first < 0 ? "no match" : "multiple matches";
+                if (showSource && hints.Length < 2000)
+                {
+                    string hint = first < 0 ? CandidateHint(text, anchor) : MatchHint(text, anchor, first);
+                    if (hint.Length > 0) hints.AppendLine($"#{number}: {hint}");
+                }
+                continue;
+            }
+            sites.Add(new EditSite(number, first, first + anchor.Length, newValue.GetString()!));
         }
-        // Advance by one, not by anchor length: "aa" occurs twice in "aaa".
-        if (text.IndexOf(oldText, first + 1, StringComparison.Ordinal) >= 0)
+        sites.Sort((a, b) => a.Start.CompareTo(b.Start));
+        // Comparing only neighbours misses nested ranges under one long anchor.
+        for (int i = 0; i < sites.Count; i++)
+            for (int j = i + 1; j < sites.Count && sites[j].Start < sites[i].End; j++)
+            {
+                errors.TryAdd(sites[i].Number, $"overlap with #{sites[j].Number}");
+                errors.TryAdd(sites[j].Number, $"overlap with #{sites[i].Number}");
+            }
+        if (errors.Count != 0)
         {
-            throw new ArgumentException("old_text has multiple matches in " + path + "; read the file and narrow the anchor.");
+            string summary = string.Join("; ", errors.Select(e => $"#{e.Key}: {e.Value}"));
+            throw new ArgumentException($"File unchanged: {path}. {summary}. Read and choose exact unique anchors.\n{hints}");
         }
-        var edited = text[..first] + replacement + text[(first + oldText.Length)..];
-        long startLine = 1, startColumn = 1;
-        foreach (char character in text.AsSpan(0, first))
-            if (character == '\n') { startLine++; startColumn = 1; }
-            else startColumn++;
-        var evidence = new FileEvidence(FileOperation.Edit, path, startLine, startColumn,
-            FileExcerpt.Capture(replacement), FileExcerpt.Capture(oldText));
+
+        int start = sites[0].Start, cursor = start;
+        var output = new StringBuilder().Append(text, 0, start);
+        foreach (var site in sites)
+        {
+            output.Append(text, cursor, site.Start - cursor).Append(site.Replacement);
+            cursor = site.End;
+        }
+        // A spanning excerpt can expose unedited gaps. Omit it without read authority.
+        FileEvidence? evidence = null;
+        if (sites.Count == 1 || showSource)
+        {
+            long startLine = 1, startColumn = 1;
+            foreach (char character in text.AsSpan(0, start))
+                if (character == '\n') { startLine++; startColumn = 1; }
+                else startColumn++;
+            evidence = new FileEvidence(FileOperation.Edit, path, startLine, startColumn,
+                FileExcerpt.Capture(output.ToString(start, output.Length - start)), FileExcerpt.Capture(text[start..cursor]));
+        }
+        var edited = output.Append(text, cursor, text.Length - cursor).ToString();
         stream.Position = 0;
         stream.SetLength(0);
         using (var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true))
