@@ -873,7 +873,7 @@ box connects this sheet to the following contents sheet.
 - **CompressionLaunch**: The identity and exact source selection of a compression attempt, not a running worker.
 - **CompressionOutcome**: The last bounded compression result, including its state and documentary usage records.
 - **MeterEntry**: Token counts paired with the billing identity to which they belong.
-- **UsageIdentity**: The vendor, model, service tier and billing mode identifying a usage record.
+- **UsageIdentity**: The vendor, model, service tier, billing mode and applicable prompt price band identifying a usage record.
 
 <!-- common-context-classes:end -->
 
@@ -10413,7 +10413,7 @@ one type, not linked wrapper objects.
 | `CacheLens` | Consecutive send captures, byte-prefix prediction and diagnostic files |
 | `CacheCapture` | Value-like wire, prompt and options byte arrays |
 | `CachePrediction` | Immutable measurement belonging to one admitted request |
-| `UsageIdentity` | Value-like vendor, actual response model and service tier |
+| `UsageIdentity` | Vendor, response model, service tier, billing mode and prompt price band |
 | `MeterSnapshot` | Coherent immutable latest response, grouped rows and derived totals |
 | `TokenPrices` | Conservative exact-identity price lookup; no mutable balance |
 
@@ -10620,8 +10620,8 @@ be zero; malformed supplied values must not become reassuring zeroes.
 Normalize before pricing:
 
 - Anthropic input/write/read buckets are disjoint.
-- OpenAI's prompt total includes cached reads; subtract them to obtain ordinary
-  input. The ordinary Chat Completions pricing fixture has no cache-write bucket.
+- OpenAI's input total includes cached reads and writes. Subtract both once
+  to obtain ordinary input. Responses reports them in `input_tokens_details`.
 - Gemini's prompt total includes cached reads. Its output accounting includes
   separately reported thinking without counting that thinking twice.
 
@@ -10637,7 +10637,18 @@ byte-prefix fraction and from the latest response's cache-read count.
 
 ### The actual response identity owns the rate
 
-`UsageIdentity` retains vendor, actual response model and service tier. Engine
+`UsageIdentity` retains vendor, actual response model, service tier, billing mode
+and prompt price band. Read the tier from `service_tier` for OpenAI,
+`usage.service_tier` for Messages and `serviceTier` for GenerateContent. Merge
+stream metadata before decoding. Do not assume a missing tier is standard.
+
+Classify **each completion** before aggregation. GPT-6.3 Astra charges its long
+rate above 272,000 input tokens; Haiku 5.5 does so above 100,000. Count all three
+input buckets. The higher rate covers that entire request, including its output.
+Two 200,000-token Astra requests still use the lower rate even when their row
+reaches 400,000. A third request with 300,000 belongs in a different row.
+Retain the band on compression receipts and import rows without recomputing it.
+An older aggregate with no band cannot establish one. The Engine
 groups counts by that identity under one short lock. A later model or tier must
 not retroactively reprice earlier requests. `Meter()` captures latest and rows
 together; `MeterSnapshot` derives totals, hit rate and estimated dollars.
@@ -10651,7 +10662,9 @@ and [GPT-4o](https://developers.openai.com/api/docs/models/gpt-4o) pages:
 | `gpt-4o-mini`, `gpt-4o-mini-2024-07-18` | $0.15 | $0.075 | $0.60 |
 | `gpt-4o`, `gpt-4o-2024-08-06` | $2.50 | $1.25 | $10.00 |
 
-Amounts are USD per million tokens, with explicit response tier `default` only.
+Those two rows use USD per million tokens with explicit tier `default`.
+For the newer OpenAI, Anthropic and Gemini models see `docs/model-pricing.md`
+for exact rates, thresholds and provider references.
 A page can list a deprecated model: a price row is not availability evidence.
 Missing tier may imply project-level routing, so it is not silently standard.
 Unknown identity, a different tier, unknown counts or unverified cache-write
@@ -10662,13 +10675,16 @@ matching or aliases invented to make fixtures pass.
 The calculation uses decimal arithmetic at view time:
 
 ```text
-(input × input rate + cached reads × read rate + output × output rate)
+(input × input rate + cached reads × read rate + output × output rate
+ + (writes − long writes) × short write rate + long writes × long write rate)
 / 1,000,000
 ```
 
-The general four-bucket formula also includes cache writes when a verified
-write rate exists. This table does not supply one; nonzero or unknown writes
-must not be treated as free. If any contributing session row is unpriced, the
+`LongCacheWrite` is a subset, not a fifth bucket. For positive writes require
+both retention counts to sum to the total: 30 minutes and 12 hours for Astra,
+five minutes and one hour for Claude. Persist the optional longer subtotal and
+propagate unknown splits on addition. Zero writes cost zero; missing rates for
+positive writes cannot be treated as free. If any contributing session row is unpriced, the
 whole session estimate stays unknown rather than displaying a partial subtotal
 as its total cost.
 
@@ -19905,8 +19921,9 @@ unknown-model behavior and preservation of an existing Astra 6 selection.
 ### Verified newer Anthropic recommendations
 The picker also recommends `claude-fable-5-2`, `claude-opus-5-5`,
 `claude-sonnet-5-5` and `claude-haiku-5-5`. Their exact catalog rows advertise
-text streaming and `Ephemera: false`, not unverified media or context-window
-support. Older recommendations and existing Agent selections remain usable.
+text streaming, `Ephemera: false` and the [published 1M-token window](https://platform.claude.com/docs/en/models/overview).
+That window does not enable unverified media paths or increase the configured
+output limit. Older recommendations and existing Agent selections remain usable.
 Bounded synthetic live checks through Ensemble's configured Agent route verified
 each of these four IDs, GPT-6.3 Astra and Gemini 4 Carbon: streamed replies, one
 harmless local tool call, and a continuation containing the tool's marker.
@@ -23127,6 +23144,24 @@ are now explicit recommendations, with Astra 6.3 first; the ordered selection
 regression requires both. Bill reported that Codex corrected minor Agent-restart
 blockers and that the application now looks good; this is human feedback, not a
 claim that the earlier automated run covered those subsequent corrections.
+
+### Pricing the request rather than the session
+
+The new picker entries lacked rates and the four Claude entries lacked context
+sizes. A flat price lookup also lost information: two short requests could cross
+a long-prompt threshold in aggregate. The first rate-table check passed but an
+Opus loopback still had no estimate. The parser read a top-level field instead
+of `usage.service_tier`; Gemini streaming also discarded `serviceTier`.
+Responses counted cache writes as ordinary input. A missing or inconsistent
+retention breakdown does not tell us which write price to use.
+
+Chapters 15 and 28 now distinguish advertised limits from output policy and
+per-request rate selection from the later summation. Preserve the price band
+on each meter row, retain the verified longer-write subset and never store a
+running dollar balance. The pricing, Responses and memory-accounting regressions
+cover thresholds, provider stream metadata, mixed lifetimes, missing evidence,
+auxiliary imports and old receipts. These are local checks against published
+standard rates, not confirmation of account charges, live tiers or GUI acceptance.
 
 ---
 

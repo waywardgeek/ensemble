@@ -5,7 +5,11 @@ namespace Ensemble;
 // Value-like keys and measurements, never parents or mutable pricing accounts.
 // Model/tier are reported by the response. Empty model or absent tier means
 // unknown identity, not permission to guess from the selected routing alias.
-public sealed record UsageIdentity(Vendor Vendor, string Model, string? ServiceTier, BillingMode Billing = BillingMode.ApiKey);
+// Assigned per completed request before aggregation; old receipts remain unknown.
+public enum PromptPriceBand { Unknown, Standard, Long }
+
+public sealed record UsageIdentity(Vendor Vendor, string Model, string? ServiceTier,
+    BillingMode Billing = BillingMode.ApiKey, PromptPriceBand PromptBand = PromptPriceBand.Unknown);
 public sealed record MeterEntry(UsageIdentity Identity, Usage Counts);
 
 /// <summary>Value-like, coherent view of one Engine's current-process usage.
@@ -35,6 +39,8 @@ public sealed partial class Usage
 
 public static partial class TokenPrices
 {
+    // Classify individual completions, never totals or imported receipts.
+    internal static partial UsageIdentity ForRequest(UsageIdentity identity, Usage counts);
     // Exact verified provider/model/tier rows only. No synthetic test models,
     // prefix matching, alias guessing, or implication of model availability.
     public static partial decimal? EstimateUsd(UsageIdentity identity, Usage counts);

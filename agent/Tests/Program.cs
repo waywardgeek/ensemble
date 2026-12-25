@@ -168,6 +168,13 @@ try
         Console.WriteLine($"{passed} passed, {failures} failed");
         return failures == 0 ? 0 : 1;
     }
+    if (args is ["--pricing-tests"])
+    {
+        await AsyncCase("published model prices", MeterTests.Pricing);
+        Console.WriteLine($"{passed} passed, {failures} failed");
+        return failures == 0 ? 0 : 1;
+    }
+
     if (args is ["--ephemera-tests"])
     {
         await AsyncCase("Provider parser preserves empty tool arguments", StreamingTests.Parser);

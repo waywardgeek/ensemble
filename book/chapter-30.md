@@ -2240,3 +2240,21 @@ are now explicit recommendations, with Astra 6.3 first; the ordered selection
 regression requires both. Bill reported that Codex corrected minor Agent-restart
 blockers and that the application now looks good; this is human feedback, not a
 claim that the earlier automated run covered those subsequent corrections.
+
+### Pricing the request rather than the session
+
+The new picker entries lacked rates and the four Claude entries lacked context
+sizes. A flat price lookup also lost information: two short requests could cross
+a long-prompt threshold in aggregate. The first rate-table check passed but an
+Opus loopback still had no estimate. The parser read a top-level field instead
+of `usage.service_tier`; Gemini streaming also discarded `serviceTier`.
+Responses counted cache writes as ordinary input. A missing or inconsistent
+retention breakdown does not tell us which write price to use.
+
+Chapters 15 and 28 now distinguish advertised limits from output policy and
+per-request rate selection from the later summation. Preserve the price band
+on each meter row, retain the verified longer-write subset and never store a
+running dollar balance. The pricing, Responses and memory-accounting regressions
+cover thresholds, provider stream metadata, mixed lifetimes, missing evidence,
+auxiliary imports and old receipts. These are local checks against published
+standard rates, not confirmation of account charges, live tiers or GUI acceptance.

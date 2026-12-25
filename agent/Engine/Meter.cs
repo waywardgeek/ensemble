@@ -28,6 +28,7 @@ public sealed partial class Engine
 
     private partial void RecordUsage(UsageIdentity identity, Usage usage, bool auxiliary)
     {
+        identity = TokenPrices.ForRequest(identity, usage);
         lock (meterGate)
         {
             meterRows.TryGetValue(identity, out var previous);

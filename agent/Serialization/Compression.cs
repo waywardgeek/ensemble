@@ -138,6 +138,7 @@ public static partial class JsonCodec
         ["model"] = value.Identity.Model,
         ["service_tier"] = value.Identity.ServiceTier,
         ["billing"] = Label(value.Identity.Billing),
+        ["prompt_price_band"] = Label(value.Identity.PromptBand),
         ["counts"] = WriteUsage(value.Counts)
     };
 
@@ -154,7 +155,9 @@ public static partial class JsonCodec
         return new MeterEntry(new UsageIdentity(
             EnumValue<Vendor>(String(value, "vendor")), value.GetProperty("model").GetString()!,
             tier.ValueKind == JsonValueKind.Null ? null : tier.GetString(),
-            EnumValue<BillingMode>(String(value, "billing"))), ReadUsage(counts));
+            EnumValue<BillingMode>(String(value, "billing")),
+            value.TryGetProperty("prompt_price_band", out var band)
+                ? EnumValue<PromptPriceBand>(band.GetString()!) : PromptPriceBand.Unknown), ReadUsage(counts));
     }
 
     private static partial JsonObject WritePendingCompression(PendingCompression value) => new()

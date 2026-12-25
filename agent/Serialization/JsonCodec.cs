@@ -89,13 +89,21 @@ public static partial class JsonCodec
         ["locator"] = value.Locator
     };
     private static BlobRef ReadRef(JsonElement value) => new((RefKind)value.GetProperty("kind").GetInt32(), String(value, "locator"));
-    public static partial JsonObject WriteUsage(Usage value) => new()
+    public static partial JsonObject WriteUsage(Usage value)
     {
-        ["input"] = value.Input,
-        ["cache_write"] = value.CacheWrite,
-        ["cache_read"] = value.CacheRead,
-        ["output"] = value.Output
-    };
+        var result = new JsonObject
+        {
+            ["input"] = value.Input,
+            ["cache_write"] = value.CacheWrite,
+            ["cache_read"] = value.CacheRead,
+            ["output"] = value.Output
+        };
+        if (value.CacheWrite > 0 && value.LongCacheWrite is long extended)
+        {
+            result["cache_write_long"] = extended;
+        }
+        return result;
+    }
     private static Usage ReadUsage(JsonElement value)
     {
         long? Count(string key)

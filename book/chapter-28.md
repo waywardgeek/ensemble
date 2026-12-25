@@ -434,8 +434,9 @@ unknown-model behavior and preservation of an existing Astra 6 selection.
 ### Verified newer Anthropic recommendations
 The picker also recommends `claude-fable-5-2`, `claude-opus-5-5`,
 `claude-sonnet-5-5` and `claude-haiku-5-5`. Their exact catalog rows advertise
-text streaming and `Ephemera: false`, not unverified media or context-window
-support. Older recommendations and existing Agent selections remain usable.
+text streaming, `Ephemera: false` and the [published 1M-token window](https://platform.claude.com/docs/en/models/overview).
+That window does not enable unverified media paths or increase the configured
+output limit. Older recommendations and existing Agent selections remain usable.
 Bounded synthetic live checks through Ensemble's configured Agent route verified
 each of these four IDs, GPT-6.3 Astra and Gemini 4 Carbon: streamed replies, one
 harmless local tool call, and a continuation containing the tool's marker.

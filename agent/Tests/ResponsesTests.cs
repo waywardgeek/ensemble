@@ -368,6 +368,20 @@ internal static class ResponsesTests
             {
                 Check(agent.Engine().Parse(200, bad.ToJsonString()).Single().Kind == EventKind.ErrorOccurred, "invalid plain response finalized");
             }
+            var written = Body(Text("ok"));
+            written["model"] = "gpt-6.3-astra";
+            var details = written["usage"]!["input_tokens_details"]!;
+            details["cache_write_tokens"] = 30;
+            details["cache_write_tokens_details"] = new JsonObject { ["ttl_30m_tokens"] = 20, ["ttl_12h_tokens"] = 10 };
+            var counts = agent.Engine().Parse(200, written.ToJsonString()).Last().Usage!;
+            Check(counts is { Input: 30, CacheRead: 40, CacheWrite: 30, LongCacheWrite: 10 } && counts.AllInput() == 100,
+                "Responses write lifetimes are subsets, not additional input");
+            var key = TokenPrices.ForRequest(new UsageIdentity(Vendor.OpenAI, "gpt-6.3-astra", "default"), counts);
+            Check(TokenPrices.EstimateUsd(key, counts) == 0.001456m, "mixed Astra write prices");
+            details["cache_write_tokens"] = 31;
+            var inconsistent = agent.Engine().Parse(200, written.ToJsonString()).Last().Usage!;
+            Check(inconsistent.LongCacheWrite is null && TokenPrices.EstimateUsd(key, counts.Add(inconsistent)) is null,
+                "inconsistent TTL split must not be priced");
             var unknown = Body(Text("ok"));
             unknown["usage"]!["input_tokens_details"] = "malformed";
             var usage = agent.Engine().Parse(200, unknown.ToJsonString()).Last().Usage!;

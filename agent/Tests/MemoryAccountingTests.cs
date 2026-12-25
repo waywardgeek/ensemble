@@ -193,6 +193,16 @@ internal static partial class MeterTests
         Check(decoded.Usage.Single().Identity == identity && decoded.Usage[0].Counts.Input is null
             && decoded.Usage[0].Counts.CacheWrite == 3 && decoded.Usage[0].Counts.Output == 5,
             "Receipt lost identity, null counts, or value ownership");
+        var classified = new UsageIdentity(Vendor.OpenAI, "gpt-6.3-astra", "default", PromptBand: PromptPriceBand.Long);
+        var receiptWithBand = new CompressionOutcome("priced", CompressionState.Failed, "bounded failure",
+            new[] { new MeterEntry(classified, new Usage(300_000, 30, 0, 10, 10)) });
+        string priced = JsonCodec.WriteEvent(new Event(EventKind.CompressionFinished, seq: 1, outcome: receiptWithBand));
+        var restored = JsonCodec.ReadEvent(priced).Outcome!.Usage.Single();
+        Check(restored.Identity == classified && restored.Counts.LongCacheWrite == 10, "Receipt lost price band or writes");
+        var legacy = JsonNode.Parse(priced)!;
+        legacy["outcome"]!["usage"]![0]!.AsObject().Remove("prompt_price_band");
+        Check(JsonCodec.ReadEvent(legacy.ToJsonString()).Outcome!.Usage.Single().Identity.PromptBand == PromptPriceBand.Unknown,
+            "Legacy aggregate incorrectly inferred a price band");
         var old = JsonNode.Parse(encoded)!;
         old["outcome"]!.AsObject().Remove("usage");
         Check(JsonCodec.ReadEvent(old.ToJsonString()).Outcome!.Usage.IsEmpty, "Old outcome compatibility lost");

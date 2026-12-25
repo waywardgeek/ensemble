@@ -266,7 +266,7 @@ public sealed partial class BlobRef
 }
 public sealed partial class Usage
 {
-    public partial Usage(long? input, long? cacheWrite, long? cacheRead, long? output)
+    public partial Usage(long? input, long? cacheWrite, long? cacheRead, long? output, long? longCacheWrite)
     {
         if (input < 0 || cacheWrite < 0 || cacheRead < 0 || output < 0)
         {
@@ -274,7 +274,12 @@ public sealed partial class Usage
         }
 
         Input = input;
+        if (longCacheWrite is long extended && (extended < 0 || cacheWrite is null || extended > cacheWrite))
+        {
+            throw new ArgumentException("Invalid cache write breakdown");
+        }
         CacheWrite = cacheWrite;
+        LongCacheWrite = cacheWrite == 0 ? 0 : longCacheWrite;
         CacheRead = cacheRead;
         Output = output;
     }
@@ -285,7 +290,8 @@ public sealed partial class Usage
         var cacheWrite = Sum(CacheWrite, other.CacheWrite);
         var cacheRead = Sum(CacheRead, other.CacheRead);
         var output = Sum(Output, other.Output);
-        return new Usage(input, cacheWrite, cacheRead, output);
+        return new Usage(input, cacheWrite, cacheRead, output,
+            cacheWrite is null ? null : Sum(LongCacheWrite, other.LongCacheWrite));
     }
 
     public partial long? AllInput() => Sum(Sum(Input, CacheWrite), CacheRead);

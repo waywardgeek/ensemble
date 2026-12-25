@@ -91,7 +91,7 @@ one type, not linked wrapper objects.
 | `CacheLens` | Consecutive send captures, byte-prefix prediction and diagnostic files |
 | `CacheCapture` | Value-like wire, prompt and options byte arrays |
 | `CachePrediction` | Immutable measurement belonging to one admitted request |
-| `UsageIdentity` | Value-like vendor, actual response model and service tier |
+| `UsageIdentity` | Vendor, response model, service tier, billing mode and prompt price band |
 | `MeterSnapshot` | Coherent immutable latest response, grouped rows and derived totals |
 | `TokenPrices` | Conservative exact-identity price lookup; no mutable balance |
 
@@ -298,8 +298,8 @@ be zero; malformed supplied values must not become reassuring zeroes.
 Normalize before pricing:
 
 - Anthropic input/write/read buckets are disjoint.
-- OpenAI's prompt total includes cached reads; subtract them to obtain ordinary
-  input. The ordinary Chat Completions pricing fixture has no cache-write bucket.
+- OpenAI's input total includes cached reads and writes. Subtract both once
+  to obtain ordinary input. Responses reports them in `input_tokens_details`.
 - Gemini's prompt total includes cached reads. Its output accounting includes
   separately reported thinking without counting that thinking twice.
 
@@ -315,7 +315,18 @@ byte-prefix fraction and from the latest response's cache-read count.
 
 ### The actual response identity owns the rate
 
-`UsageIdentity` retains vendor, actual response model and service tier. Engine
+`UsageIdentity` retains vendor, actual response model, service tier, billing mode
+and prompt price band. Read the tier from `service_tier` for OpenAI,
+`usage.service_tier` for Messages and `serviceTier` for GenerateContent. Merge
+stream metadata before decoding. Do not assume a missing tier is standard.
+
+Classify **each completion** before aggregation. GPT-6.3 Astra charges its long
+rate above 272,000 input tokens; Haiku 5.5 does so above 100,000. Count all three
+input buckets. The higher rate covers that entire request, including its output.
+Two 200,000-token Astra requests still use the lower rate even when their row
+reaches 400,000. A third request with 300,000 belongs in a different row.
+Retain the band on compression receipts and import rows without recomputing it.
+An older aggregate with no band cannot establish one. The Engine
 groups counts by that identity under one short lock. A later model or tier must
 not retroactively reprice earlier requests. `Meter()` captures latest and rows
 together; `MeterSnapshot` derives totals, hit rate and estimated dollars.
@@ -329,7 +340,9 @@ and [GPT-4o](https://developers.openai.com/api/docs/models/gpt-4o) pages:
 | `gpt-4o-mini`, `gpt-4o-mini-2024-07-18` | $0.15 | $0.075 | $0.60 |
 | `gpt-4o`, `gpt-4o-2024-08-06` | $2.50 | $1.25 | $10.00 |
 
-Amounts are USD per million tokens, with explicit response tier `default` only.
+Those two rows use USD per million tokens with explicit tier `default`.
+For the newer OpenAI, Anthropic and Gemini models see `docs/model-pricing.md`
+for exact rates, thresholds and provider references.
 A page can list a deprecated model: a price row is not availability evidence.
 Missing tier may imply project-level routing, so it is not silently standard.
 Unknown identity, a different tier, unknown counts or unverified cache-write
@@ -340,13 +353,16 @@ matching or aliases invented to make fixtures pass.
 The calculation uses decimal arithmetic at view time:
 
 ```text
-(input × input rate + cached reads × read rate + output × output rate)
+(input × input rate + cached reads × read rate + output × output rate
+ + (writes − long writes) × short write rate + long writes × long write rate)
 / 1,000,000
 ```
 
-The general four-bucket formula also includes cache writes when a verified
-write rate exists. This table does not supply one; nonzero or unknown writes
-must not be treated as free. If any contributing session row is unpriced, the
+`LongCacheWrite` is a subset, not a fifth bucket. For positive writes require
+both retention counts to sum to the total: 30 minutes and 12 hours for Astra,
+five minutes and one hour for Claude. Persist the optional longer subtotal and
+propagate unknown splits on addition. Zero writes cost zero; missing rates for
+positive writes cannot be treated as free. If any contributing session row is unpriced, the
 whole session estimate stays unknown rather than displaying a partial subtotal
 as its total cost.
 

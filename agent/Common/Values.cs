@@ -172,7 +172,10 @@ public sealed partial class Usage
     public readonly long? CacheWrite;
     public readonly long? CacheRead;
     public readonly long? Output;
-    public partial Usage(long? input = 0, long? cacheWrite = 0, long? cacheRead = 0, long? output = 0);
+    // Subset of CacheWrite, never additional input. Null if the split is unknown.
+    public readonly long? LongCacheWrite;
+    public partial Usage(long? input = 0, long? cacheWrite = 0, long? cacheRead = 0, long? output = 0,
+        long? longCacheWrite = null);
     // Unknown or overflowing sums remain unknown in that category only.
     public partial Usage Add(Usage other);
 }

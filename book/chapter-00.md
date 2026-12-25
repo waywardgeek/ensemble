@@ -246,7 +246,7 @@ box connects this sheet to the following contents sheet.
 - **CompressionLaunch**: The identity and exact source selection of a compression attempt, not a running worker.
 - **CompressionOutcome**: The last bounded compression result, including its state and documentary usage records.
 - **MeterEntry**: Token counts paired with the billing identity to which they belong.
-- **UsageIdentity**: The vendor, model, service tier and billing mode identifying a usage record.
+- **UsageIdentity**: The vendor, model, service tier, billing mode and applicable prompt price band identifying a usage record.
 
 <!-- common-context-classes:end -->
 

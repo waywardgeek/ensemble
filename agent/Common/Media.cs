@@ -41,10 +41,12 @@ public sealed partial class Engine
         // Exact-model text streaming verified with bounded provider controls.
         // No media, context-window or account-entitlement claim is implied.
         (Vendor.Anthropic, "claude-opus-5", new(Media.None, Stream: true)),
-        (Vendor.Anthropic, "claude-fable-5-2", new(Media.None, Stream: true, Ephemera: false)),
-        (Vendor.Anthropic, "claude-opus-5-5", new(Media.None, Stream: true, Ephemera: false)),
-        (Vendor.Anthropic, "claude-sonnet-5-5", new(Media.None, Stream: true, Ephemera: false)),
-        (Vendor.Anthropic, "claude-haiku-5-5", new(Media.None, Stream: true, Ephemera: false)),
+        // New-model context limits: https://platform.claude.com/docs/en/models/overview
+        // Published media support does not enable unverified renderer paths.
+        (Vendor.Anthropic, "claude-fable-5-2", new(Media.None, Stream: true, ContextWindow: 1_000_000, Ephemera: false)),
+        (Vendor.Anthropic, "claude-opus-5-5", new(Media.None, Stream: true, ContextWindow: 1_000_000, Ephemera: false)),
+        (Vendor.Anthropic, "claude-sonnet-5-5", new(Media.None, Stream: true, ContextWindow: 1_000_000, Ephemera: false)),
+        (Vendor.Anthropic, "claude-haiku-5-5", new(Media.None, Stream: true, ContextWindow: 1_000_000, Ephemera: false)),
         (Vendor.Gemini, "gemini-3.8-flash", new(Media.None, Stream: true)),
         // Historical launch window, not current availability or a beta limit.
         // https://www.anthropic.com/news/claude-3-family

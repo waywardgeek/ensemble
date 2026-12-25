@@ -131,8 +131,96 @@ internal static partial class MeterTests
         }
     }
 
+    private static async Task ProviderPrice(Vendor vendor, string model, string frames, decimal? expected)
+    {
+        using var listener = Listen();
+        var app = new Application(TextWriter.Null);
+        try
+        {
+            var engine = new Agent(app, new Configuration(vendor, model, listener.Prefixes.Single())).Engine();
+            var send = engine.SendAsync("{}");
+            var body = string.Concat(frames.Split('\n').Select(line => $"data: {line}\n\n"));
+            await Reply(await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10)), body, type: "text/event-stream");
+            var parsed = await send;
+            Check(parsed.Events.Any(e => e.Kind == EventKind.ResponseEnded), $"{model} stream completed");
+            var meter = engine.Meter();
+            Check(meter.Latest?.Counts.AllInput() == 120 && meter.Totals.Output == 10,
+                $"{model} normalized stream usage");
+            Check(meter.EstimatedUsd() == expected, $"{model} estimate from response tier");
+        }
+        finally { app.Destroy(); }
+    }
+
     public static async Task Pricing()
     {
+        const string messages = """
+            {"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"service_tier":"standard","speed":"standard","inference_geo":"global","input_tokens":100,"cache_read_input_tokens":20}}}
+            {"type":"content_block_start","index":0,"content_block":{"type":"text","text":"ok"}}
+            {"type":"content_block_stop","index":0}
+            {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}
+            {"type":"message_stop"}
+            """;
+        const string gemini = """
+            {"modelVersion":"gemini-4-carbon","serviceTier":"standard","candidates":[{"content":{"parts":[{"text":"ok"}]}}]}
+            {"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":120,"cachedContentTokenCount":20,"candidatesTokenCount":7,"thoughtsTokenCount":3}}
+            """;
+        await ProviderPrice(Vendor.Anthropic, "claude-opus-5-5", messages, 0.000604m);
+        var mixedWrites = messages.Replace("\"input_tokens\":100", """
+            "input_tokens":70,"cache_creation_input_tokens":30,"cache_creation":{"ephemeral_5m_input_tokens":20,"ephemeral_1h_input_tokens":10}
+            """);
+        await ProviderPrice(Vendor.Anthropic, "claude-opus-5-5", mixedWrites, 0.000664m);
+        await ProviderPrice(Vendor.Anthropic, "claude-opus-5-5", messages.Replace("global", "us"), null);
+        await ProviderPrice(Vendor.Anthropic, "claude-opus-5-5", messages.Replace("\"speed\":\"standard\"", "\"speed\":\"fast\""), null);
+        await ProviderPrice(Vendor.Gemini, "gemini-4-carbon", gemini, 0.000604m);
+        await ProviderPrice(Vendor.Gemini, "gemini-4-carbon", gemini.Replace("\"usageMetadata\":", "\"serviceTier\":null,\"usageMetadata\":"), null);
+
+        var opus = new UsageIdentity(Vendor.Anthropic, "claude-opus-5-5", "standard");
+        Check(TokenPrices.EstimateUsd(opus, new Usage(1_000_000, 0, 1_000_000, 1_000_000)) == 24.20m,
+            "Opus 5.5 published standard rates");
+        Engine.LookupModel(Vendor.Anthropic, "claude-opus-5-5", out var opusFeatures);
+        Check(opusFeatures.ContextWindow == 1_000_000,
+            "Opus 5.5 documented context window");
+        foreach (var (vendor, model, tier, price) in new[]
+        {
+            (Vendor.Anthropic, "claude-fable-5-2", "standard", 48.20m),
+            (Vendor.Anthropic, "claude-sonnet-5-5", "standard", 12.10m),
+            (Vendor.Gemini, "gemini-4-carbon", "standard", 24.20m)
+        })
+        {
+            var identity = new UsageIdentity(vendor, model, tier);
+            Check(TokenPrices.EstimateUsd(identity, new Usage(1_000_000, 0, 1_000_000, 1_000_000)) == price,
+                $"{model} published rates");
+            Check(TokenPrices.EstimateUsd(identity with { ServiceTier = null }, new Usage()) is null,
+                "absent service tier is not standard billing evidence");
+        }
+        foreach (var (vendor, model, tier, threshold, shortPrice, longPrice) in new[]
+        {
+            (Vendor.OpenAI, "gpt-6.3-astra", "default", 272_000L, 48.40m, 76.80m),
+            (Vendor.Anthropic, "claude-haiku-5-5", "standard", 100_000L, 0.61m, 3.05m)
+        })
+        {
+            var identity = new UsageIdentity(vendor, model, tier);
+            var at = TokenPrices.ForRequest(identity, new Usage(threshold - 10, 0, 10, 1));
+            var above = TokenPrices.ForRequest(identity, new Usage(threshold - 10, 1, 10, 1));
+            Check(at.PromptBand == PromptPriceBand.Standard && above.PromptBand == PromptPriceBand.Long,
+                "threshold includes cache reads and writes; higher band starts strictly above");
+            var unknown = TokenPrices.ForRequest(at, new Usage(threshold, null, 0, 0));
+            Check(unknown.PromptBand == PromptPriceBand.Unknown, "unknown prompt count cannot inherit a band");
+            var aggregate = new Usage(1_000_000, 0, 1_000_000, 1_000_000);
+            Check(TokenPrices.EstimateUsd(at, aggregate) == shortPrice
+                && TokenPrices.EstimateUsd(above, aggregate) == longPrice,
+                "aggregate counts retain the original request band");
+            Check(TokenPrices.EstimateUsd(identity, aggregate) is null,
+                "old unclassified totals cannot be classified retrospectively");
+            Check(TokenPrices.EstimateUsd(above, new Usage(1, 1, 1, 1)) is null,
+                "cache-write lifetime remains unknown");
+        }
+        foreach (string model in new[] { "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" })
+        {
+            Engine.LookupModel(Vendor.Anthropic, model, out var features);
+            Check(features.ContextWindow == 1_000_000 && !features.Ephemera,
+                "published context does not change ephemera policy");
+        }
         var standard = new UsageIdentity(Vendor.OpenAI, "gpt-4o-mini", "default");
         Check(TokenPrices.EstimateUsd(standard, new Usage(1_000_000, 0, 1_000_000, 1_000_000)) == 0.825m,
             "published standard input, read and output rates applied independently");
@@ -151,7 +239,7 @@ internal static partial class MeterTests
         {
             var agent = new Agent(app, new Configuration(Vendor.OpenAI, "gpt-4o", listener.Prefixes.Single()));
             var engine = agent.Engine();
-            async Task Send(string? model, string? tier)
+            async Task Send(string? model, string? tier, int input = 120)
             {
                 var send = engine.SendAsync("{}");
                 string body = System.Text.Json.JsonSerializer.Serialize(new
@@ -159,7 +247,7 @@ internal static partial class MeterTests
                     model,
                     service_tier = tier,
                     choices = new[] { new { message = new { content = "ok" } } },
-                    usage = new { prompt_tokens = 120, prompt_tokens_details = new { cached_tokens = 20 }, completion_tokens = 10 }
+                    usage = new { prompt_tokens = input, prompt_tokens_details = new { cached_tokens = 20 }, completion_tokens = 10 }
                 });
                 await Reply(await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10)), body);
                 var parsed = await send;
@@ -177,6 +265,19 @@ internal static partial class MeterTests
             Check(mixed.Rows.Length == 4 && mixed.EstimatedUsd() is null && mixed.Totals.AllInput() == 600
                 && mixed.Latest!.Counts.AllInput() == 120, "unpriced tiers preserve latest usage and session counts");
             Check(known.EstimatedUsd() == 0.00042m, "older immutable snapshot remains priced independently");
+            await Send("gpt-6.3-astra", "default", 200_000);
+            await Send("gpt-6.3-astra", "default", 200_000);
+            await Send("gpt-6.3-astra", "default", 300_000);
+            var astraRows = engine.Meter().Rows.Where(row => row.Identity.Model == "gpt-6.3-astra").ToArray();
+            Check(astraRows.Length == 2, "short and long completions aggregate separately");
+            Check(astraRows.Single(row => row.Identity.PromptBand == PromptPriceBand.Standard).Counts.AllInput() == 400_000,
+                "two short requests must not become one long request");
+            var astraMeter = new MeterSnapshot(null, [.. astraRows]);
+            Check(astraMeter.EstimatedUsd() == 8.000792m, "mixed request bands retain exact prices");
+            var imported = new Agent(app, new Configuration(Vendor.OpenAI, "gpt-4o", listener.Prefixes.Single()));
+            imported.Engine().ImportUsage(astraMeter);
+            Check(imported.Engine().Meter().EstimatedUsd() == astraMeter.EstimatedUsd(),
+                "auxiliary import preserves bands without reclassifying aggregate counts");
             await Send(null, "default");
             Check(engine.Meter().Latest!.Identity.Model == "" && engine.Meter().EstimatedUsd() is null,
                 "missing response model does not borrow configured alias for billing");

@@ -51,11 +51,24 @@ public sealed partial class Engine
             // Billing must not silently substitute the requested routing alias
             // for a missing actual model or an unknown service tier. Provenance
             // keeps its established fallback independently of this estimate.
+            var tierSource = root;
+            if (config.Vendor == Vendor.Anthropic)
+            {
+                root.TryGetProperty("usage", out tierSource);
+            }
+            string tierKey = config.Vendor == Vendor.Gemini ? "serviceTier" : "service_tier";
             string? tier = null;
-            if (root.TryGetProperty("service_tier", out var suppliedTier)
+            if (tierSource.ValueKind == JsonValueKind.Object && tierSource.TryGetProperty(tierKey, out var suppliedTier)
                 && suppliedTier.ValueKind == JsonValueKind.String)
             {
                 tier = suppliedTier.GetString();
+                // Standard service can still incur fast-mode or regional charges.
+                if (config.Vendor == Vendor.Anthropic &&
+                    ((tierSource.TryGetProperty("speed", out var speed) && (speed.ValueKind != JsonValueKind.String || !speed.ValueEquals("standard"))) ||
+                     (tierSource.TryGetProperty("inference_geo", out var geo) && (geo.ValueKind != JsonValueKind.String || !geo.ValueEquals("global")))))
+                {
+                    tier = null;
+                }
             }
             billing = new UsageIdentity(config.Vendor, GetString(root, modelField, ""), tier, config.Billing);
             return
@@ -262,6 +275,13 @@ public sealed partial class Engine
         return remaining;
     }
 
+    private static long? LongWrites(JsonElement parent, long? total, string field, string shortKey, string longKey)
+    {
+        if (parent.ValueKind != JsonValueKind.Object || !parent.TryGetProperty(field, out var split)) return null;
+        var extended = Count(split, longKey);
+        return Subtract(total, Count(split, shortKey), extended) == 0 ? extended : null;
+    }
+
     private static Usage ParseUsage(JsonElement root, Vendor vendor)
     {
         if (vendor == Vendor.Gemini)
@@ -277,11 +297,10 @@ public sealed partial class Engine
         root.TryGetProperty("usage", out var usage);
         if (vendor == Vendor.Anthropic)
         {
-            return new Usage(
-                Count(usage, "input_tokens"),
-                Count(usage, "cache_creation_input_tokens", true),
-                Count(usage, "cache_read_input_tokens", true),
-                Count(usage, "output_tokens"));
+            var creation = Count(usage, "cache_creation_input_tokens", true);
+            return new Usage(Count(usage, "input_tokens"), creation,
+                Count(usage, "cache_read_input_tokens", true), Count(usage, "output_tokens"),
+                LongWrites(usage, creation, "cache_creation", "ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens"));
         }
 
         JsonElement details = default;

@@ -480,6 +480,10 @@ public sealed partial class Engine
 
     private static void AccumulateGemini(StreamAssembly state, JsonObject frame, Action<Chunk> emit)
     {
+        if (frame.ContainsKey("serviceTier"))
+        {
+            state.Root["serviceTier"] = frame["serviceTier"]?.DeepClone();
+        }
         foreach (string field in new[] { "modelVersion", "usageMetadata" })
         {
             if (frame[field] is JsonNode value)

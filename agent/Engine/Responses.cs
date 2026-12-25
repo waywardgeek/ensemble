@@ -263,6 +263,8 @@ public sealed partial class Engine
             && usage.TryGetProperty("input_tokens_details", out details)
             && details.ValueKind != JsonValueKind.Object;
         long? read = malformed ? null : Count(details, "cached_tokens", true);
-        return new Usage(Subtract(Count(usage, "input_tokens"), read), 0, read, Count(usage, "output_tokens"));
+        long? write = malformed ? null : Count(details, "cache_write_tokens", true);
+        return new Usage(Subtract(Count(usage, "input_tokens"), read, write), write, read, Count(usage, "output_tokens"),
+            LongWrites(details, write, "cache_write_tokens_details", "ttl_30m_tokens", "ttl_12h_tokens"));
     }
 }
