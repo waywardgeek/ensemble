@@ -118,7 +118,8 @@ public static partial class JsonCodec
             }
             return count.GetInt64();
         }
-        return new(Count("input"), Count("cache_write"), Count("cache_read"), Count("output"));
+        return new(Count("input"), Count("cache_write"), Count("cache_read"), Count("output"),
+            value.TryGetProperty("cache_write_long", out _) ? Count("cache_write_long") : null);
     }
 
     public static partial JsonNode? Canonical(JsonElement value)
@@ -237,6 +238,7 @@ public static partial class JsonCodec
         SkillPart p => new()
         {
             ["type"] = "skill", ["name"] = p.Name, ["body"] = p.Body, ["primary"] = p.Primary, ["pending"] = p.Pending,
+            ["tool_spans"] = p.ToolSpans.IsDefault ? null : JsonSerializer.SerializeToNode(p.ToolSpans),
             ["tools"] = new JsonArray(p.Tools.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray())
         },
         TextPart p => Text(p),
@@ -321,7 +323,11 @@ public static partial class JsonCodec
                 value.GetProperty("hashes").EnumerateArray().Select(item =>
                     item.GetString() ?? throw new FormatException("Null recall hash")))),
             "skill" => new SkillPart(String(value, "name"), String(value, "body"),
-                value.GetProperty("tools").EnumerateArray().Select(item => item.GetString() ?? throw new FormatException("Null tool name")), Flag(value, "primary"), Flag(value, "pending")),
+                value.GetProperty("tools").EnumerateArray().Select(item => item.GetString() ?? throw new FormatException("Null tool name")), Flag(value, "primary"), Flag(value, "pending"))
+            {
+                ToolSpans = value.TryGetProperty("tool_spans", out var spans) && spans.ValueKind == JsonValueKind.Array
+                    ? System.Collections.Immutable.ImmutableArray.CreateRange(spans.EnumerateArray().Select(n => n.GetInt32())) : default
+            },
         "text" => new TextPart(String(value, "text"),
             value.TryGetProperty("from", out var origin) ? ReadProvenance(origin) : null,
             value.TryGetProperty("opaque", out var textOpaque) ? textOpaque : null),

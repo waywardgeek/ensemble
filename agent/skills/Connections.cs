@@ -217,8 +217,8 @@ public sealed partial class Skills
                 var grants = primary
                     ? skill.Tools.Concat(UniversalControls()).Distinct(StringComparer.Ordinal).ToImmutableArray()
                     : skill.Tools;
-                string body = Render(skill.Body, prospectiveTools, available, activation.Variables);
-                manuals.Add(new SkillPart(skill.Name, body, grants, primary));
+                string body = Render(skill.Body, prospectiveTools, available, out var spans, activation.Variables);
+                manuals.Add(new SkillPart(skill.Name, body, grants, primary) { ToolSpans = spans });
             }
             var parts = manuals.ToImmutable();
             if (committingActivation is not null) throw new InvalidOperationException("Skill activation commit is already in progress");

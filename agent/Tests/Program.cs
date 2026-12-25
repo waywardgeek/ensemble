@@ -234,6 +234,7 @@ try
     if (args is ["--skill-tests"] || args.Length == 0)
     {
         await AsyncCase("Chapter 9 transactional skills and capability gating", SkillTests.Capabilities);
+        await AsyncCase("Chapter 14 pending skill authority and frozen projections", SkillAuthorityTests.PendingAuthority);
         await AsyncCase("Sandbox skill graph authorization", SkillTests.SandboxGraph);
         await AsyncCase("Live skill discovery preserves active grants and manuals", SkillTests.LiveDiscovery);
         await AsyncCase("Chapter 9 parser, ownership and provider instruction placement", SkillTests.Projection);

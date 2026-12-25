@@ -227,7 +227,7 @@ public sealed partial class History
                         if (part is SkillPart skill && skill.Name == value.Name)
                         {
                             updatedParts.Add(new SkillPart(skill.Name, skill.Body,
-                                skill.Tools, skill.Primary, pending: true));
+                                skill.Tools, skill.Primary, pending: true) { ToolSpans = skill.ToolSpans });
                         }
                         else
                         {

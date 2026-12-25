@@ -5,6 +5,33 @@ namespace Ensemble;
 
 public sealed partial class SkillPart
 {
+    internal partial string ProjectBody(IReadOnlySet<string> enabled)
+    {
+        // Never re-expand identity, discovery or user variables from live state.
+        string Filter(string list) => string.Join("\n", list.Split('\n')
+            .Where(line => !line.StartsWith("- ", StringComparison.Ordinal) || enabled.Contains(line[2..])));
+        if (ToolSpans.IsDefault)
+        {
+            // Pre-span saves only: recognize the shipped heading and simple name bullets.
+            return Regex.Replace(Body, @"(?m)(?<=^Enabled tools:\n)- [\w.-]+(?:\n- [\w.-]+)*(?=\r?$)",
+                match => Filter(match.Value));
+        }
+        if (ToolSpans.IsEmpty) return Body;
+        var result = new System.Text.StringBuilder();
+        int cursor = 0;
+        for (int i = 0; i < ToolSpans.Length; i += 2)
+        {
+            int start = ToolSpans[i];
+            if (i + 1 >= ToolSpans.Length || start < cursor || start > Body.Length
+                || ToolSpans[i + 1] < 0 || ToolSpans[i + 1] > Body.Length - start)
+                throw new FormatException("Invalid skill tool span");
+            int length = ToolSpans[i + 1];
+            result.Append(Body, cursor, start - cursor).Append(Filter(Body.Substring(start, length)));
+            cursor = start + length;
+        }
+        return result.Append(Body, cursor, Body.Length - cursor).ToString();
+    }
+
     public partial SkillPart(string name, string body, IEnumerable<string> tools, bool primary, bool pending)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

@@ -285,7 +285,12 @@ granting skill and sequence. A tool shared by two manuals has one effective
 permission, not two mutable copies.
 
 `unload_skill` refuses the primary, marks another active skill pending once,
-and returns text explaining that its instructions and tools remain active.
+and explains that the manual remains until compaction but its grants end
+immediately. Exclude pending grants when building later `$TOOLS` expansions.
+Record each expansion's UTF-16 start and length in the rendered body (account
+for length changes in preceding substitutions). Keep those ranges with the
+immutable snapshot across unload and save/restore. Chapter 14 uses them to
+remove revoked names from the outgoing list without rerunning substitution.
 This chapter adds no replacement primary, file watcher, reload command, or
 compaction framework.
 

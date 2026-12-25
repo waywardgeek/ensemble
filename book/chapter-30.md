@@ -2274,3 +2274,19 @@ and checks overlapping ranges. Dispatcher tests compare bytes after refusal,
 including two overlapping matches in `aaa`, and check original coordinates,
 adjacency, deletion and evidence with and without a reader. The guarantee is
 all-or-none guard validation for one file, not recovery after a failed write.
+
+## The stale enabled-tools list
+
+After unloading `work-products`, the native `offer_work_product` declaration
+was gone but loading `code-tools` advertised it in prose. The authority test
+already checked declarations and denied execution; it failed when we checked
+the generated list too. One activation path included pending grants. Even
+with that corrected, replaying frozen instructions could repeat a stale list.
+
+Chapters 9 and 14 separate recorded substitutions from their current display.
+Keep the manual, mark pending status and project the generated ranges only.
+Tests exercise load, unload, later activation, repeated lists, shared grants,
+ordinary bullets, frozen requests and restored snapshots across providers.
+Older saves lack ranges: recognize the shipped `Enabled tools:` bullet format
+as a compatibility heuristic, not arbitrary custom headings. Old examples or
+past dialogue can still name a revoked tool; neither grants permission.

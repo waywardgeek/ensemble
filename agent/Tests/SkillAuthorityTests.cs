@@ -35,9 +35,13 @@ internal static class SkillAuthorityTests
     public static async Task PendingAuthority()
     {
         string root = SkillTests.Fixture();
+        var legacy = new SkillPart("legacy", "Enabled tools:\n- read_file\n- write_file", [], false);
+        Check(legacy.ProjectBody(new HashSet<string> { "read_file" }) == "Enabled tools:\n- read_file",
+            "Legacy enabled list retained stale name");
         var app = new Application(TextWriter.Null);
         try
         {
+            File.AppendAllText(Path.Combine(root, "extra", "SKILL.md"), "\n$TOOLS\n$TOOLS\nLiteral example:\n- example_only");
             foreach (var vendor in Enum.GetValues<Vendor>())
             {
                 var agent = new Agent(app, new Configuration(vendor, "model-a", "http://127.0.0.1:1",
@@ -53,6 +57,7 @@ internal static class SkillAuthorityTests
                     parts: loaded.Parts, toolReferences: loaded.ToolReferences));
                 var before = agent.History().View();
                 string frozenWire = agent.Engine().Render(before).ToJsonString();
+                Check(frozenWire.Contains("- write_file"), "Missing loaded tool list: " + vendor);
                 string target = Path.Combine(root, vendor + "-effect.txt");
                 Check(!(await agent.DispatchAsync(Call(agent, "write_file", new { path = target, content = "before" }))).IsError,
                     "Enabled writer refused");
@@ -72,12 +77,22 @@ internal static class SkillAuthorityTests
                 var names = Declarations(request, vendor);
                 Check(!names.Contains("write_file") && names.Contains("read_file"), "Wrong provider authority: " + vendor);
                 string wire = request.ToJsonString();
+                Check(!wire.Contains("- write_file") && wire.Contains("- read_file"), "Stale enabled list: " + vendor);
                 Check(wire.Contains("EDIT-") && wire.Split("EDIT-").Length == 2, "Manual lost or duplicated");
                 Check(!wire.Contains("\"tool_name\":\"write_file\""), "Stale discovery reference survived");
                 Check(agent.History().Events().Any(fact => fact.ToolReferences.Contains("write_file")),
                     "Filtering rewrote historical evidence");
                 Check(agent.Engine().Render(before).ToJsonString() == frozenWire,
                     "Frozen request changed with live unload");
+
+                Check(wire.Contains("Pending unload: editing"), "Unmarked pending instructions");
+                Check(!(await agent.DispatchAsync(Call(agent, "load_skill", new { name = "extra" }))).IsError,
+                    "Later load failed");
+                var extra = manager.Active().Single(skill => skill.Name == "extra");
+                Check(!extra.Body.Contains("- write_file") && extra.Body.Split("- search_files").Length == 3,
+                    "Later activation advertised a pending grant");
+                Check((await agent.DispatchAsync(Call(agent, "unload_skill", new { name = "extra" }))).IsError == false,
+                    "Later unload failed");
 
                 // Snapshot-only persistence has no pending event to consult.
                 string save = Path.Combine(root, vendor + "-save.json");
@@ -88,6 +103,9 @@ internal static class SkillAuthorityTests
                 Check(!replay.ToolEnabled("write_file") && replay.ToolEnabled("read_file"), "Replay restored revoked authority");
                 Check(!Declarations(replay.Engine().Render(replay.History().View()), vendor).Contains("write_file"),
                     "Replay declared revoked writer");
+                string restored = replay.Engine().Render(replay.History().View()).ToJsonString();
+                Check(!restored.Contains("- write_file") && !restored.Contains("- search_files")
+                    && restored.Contains("- example_only"), "Restored tool list or literal text incorrect");
             }
         }
         finally

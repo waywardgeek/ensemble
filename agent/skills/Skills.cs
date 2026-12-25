@@ -316,11 +316,28 @@ public sealed partial class Skills
     }
 
     private partial string Render(string body, IEnumerable<string> tools, IEnumerable<string> available,
+        out ImmutableArray<int> toolSpans,
         IReadOnlyDictionary<string, string>? values)
     {
         // A single regex pass avoids recursively interpreting substituted text.
         // Unknown names remain visible rather than silently becoming empty.
-        return Regex.Replace(body, @"\$([A-Z][A-Z0-9_]*)", match =>
+        var spans = ImmutableArray.CreateBuilder<int>();
+        int delta = 0;
+        string rendered = Regex.Replace(body, @"\$([A-Z][A-Z0-9_]*)", match =>
+        {
+            string replacement = Expand(match);
+            if (match.Value == "$TOOLS")
+            {
+                spans.Add(match.Index + delta);
+                spans.Add(replacement.Length);
+            }
+            delta += replacement.Length - match.Length;
+            return replacement;
+        });
+        toolSpans = spans.ToImmutable();
+        return rendered;
+
+        string Expand(Match match)
         {
             string key = match.Groups[1].Value;
             if (key == "TOOLS")
@@ -340,7 +357,7 @@ public sealed partial class Skills
             return (values ?? variables).TryGetValue(key, out string? value) ? value
                 : key == "HUMAN_NAME" ? "Human"
                 : key == "HUMAN_DESCRIPTION" ? "" : match.Value;
-        });
+        }
     }
 
     private partial ImmutableArray<SkillPart> Activate(string name, bool initial)
@@ -358,7 +375,7 @@ public sealed partial class Skills
             var names = active.Select(skill => skill.Name)
                 .Concat(additions.Select(skill => skill.Name)).ToArray();
             var available = Available(names);
-            var tools = active.SelectMany(skill => skill.Tools)
+            var tools = active.Where(skill => !skill.Pending).SelectMany(skill => skill.Tools)
                 .Concat(additions.SelectMany(skill => skill.Tools)).ToHashSet(StringComparer.Ordinal);
             tools.UnionWith(UniversalControls());
             var enabled = tools.Order(StringComparer.Ordinal).ToArray();
@@ -374,8 +391,8 @@ public sealed partial class Skills
                     // not need to be repeated in every dynamic manual.
                     grants = grants.Concat(UniversalControls());
                 }
-                string body = Render(skill.Body, enabled, available);
-                rendered.Add(new SkillPart(skill.Name, body, grants, primary));
+                string body = Render(skill.Body, enabled, available, out var spans);
+                rendered.Add(new SkillPart(skill.Name, body, grants, primary) { ToolSpans = spans });
             }
             var parts = rendered.ToImmutable();
             // One durable-before-publication operation commits the whole closure.

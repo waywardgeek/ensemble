@@ -89,6 +89,13 @@ A skill's recorded grants describe what was activated. Its pending marker change
 
 Automatic MCP operations remain outside callable model tools. A pending skill cannot continue collecting automatic snapshots. Unloading a server-backed skill also closes its owned connection/tools under the existing ownership rules.
 
+Label pending manuals as granting no tools. For each captured `$TOOLS` range,
+intersect its original bullets with the same request's enabled names. Don't
+rebuild old lists from all current grants: that would insert unrelated tools
+into earlier instructions. A shared grant survives. Leave literal examples,
+other substitutions and the history itself unchanged. A request captured
+before revocation must still render exactly as before.
+
 Both tool clearing and handoff retain pending manuals in SYSTEM. **Removing permission and retiring an instruction body are different operations.** This chapter implements the former, not a new manual-retirement scheme.
 
 The historical chapter discussed frozen inline declarations. This C# edition uses the Chapter 9 provider declaration mechanism instead. Stable primary instructions and infrequent cuts remain useful, but this endpoint makes no claim to implement that old inline protocol or to have measured a provider's cache benefit.

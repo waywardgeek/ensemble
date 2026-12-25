@@ -176,8 +176,11 @@ public sealed partial class Engine
         // Pending manuals remain readable even when their grants are revoked.
         if (skills.Length > 0)
         {
+            var enabled = context.EnabledTools(config);
             return string.Join("\n\n", skills.OrderByDescending(skill => skill.Primary)
-                .Select(skill => skill.Body));
+                .Select(skill => (skill.Pending
+                    ? $"[Pending unload: {skill.Name}. This manual grants no tools; use current tool declarations.]\n"
+                    : "") + skill.ProjectBody(enabled)));
         }
         if (!hasTools)
         {

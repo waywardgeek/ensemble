@@ -35,6 +35,9 @@ public sealed partial class SkillPart : Part
     public bool Primary { get; }
     // Pending is reduced conversation state, not a query over retained diagnostics.
     public bool Pending { get; }
+    // UTF-16 start/length pairs for $TOOLS substitutions. Default denotes legacy text.
+    internal ImmutableArray<int> ToolSpans { get; init; }
+    internal partial string ProjectBody(IReadOnlySet<string> enabled);
     public partial SkillPart(string name, string body, IEnumerable<string> tools, bool primary = false, bool pending = false);
 }
 public readonly record struct ToolSource(string Skill, long Sequence);
@@ -141,6 +144,7 @@ public sealed partial class Skills
     internal partial string DiscoveryInstruction();
     private partial ImmutableArray<string> Available(IEnumerable<string> activeNames);
     private partial string Render(string body, IEnumerable<string> tools, IEnumerable<string> available,
+        out ImmutableArray<int> toolSpans,
         IReadOnlyDictionary<string, string>? values = null);
 }
 

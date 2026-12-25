@@ -411,6 +411,7 @@
   - [Loading an active skill now restarts it](#loading-an-active-skill-now-restarts-it)
   - [Frontier model catalog refresh](#frontier-model-catalog-refresh)
   - [Recovering from refused exact edits](#recovering-from-refused-exact-edits)
+  - [The stale enabled-tools list](#the-stale-enabled-tools-list)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -8510,7 +8511,12 @@ granting skill and sequence. A tool shared by two manuals has one effective
 permission, not two mutable copies.
 
 `unload_skill` refuses the primary, marks another active skill pending once,
-and returns text explaining that its instructions and tools remain active.
+and explains that the manual remains until compaction but its grants end
+immediately. Exclude pending grants when building later `$TOOLS` expansions.
+Record each expansion's UTF-16 start and length in the rendered body (account
+for length changes in preceding substitutions). Keep those ranges with the
+immutable snapshot across unload and save/restore. Chapter 14 uses them to
+remove revoked names from the outgoing list without rerunning substitution.
 This chapter adds no replacement primary, file watcher, reload command, or
 compaction framework.
 
@@ -10042,6 +10048,13 @@ A skill's recorded grants describe what was activated. Its pending marker change
 - Historical discovery metadata stays in canonical events; request projection filters it without rewriting the record.
 
 Automatic MCP operations remain outside callable model tools. A pending skill cannot continue collecting automatic snapshots. Unloading a server-backed skill also closes its owned connection/tools under the existing ownership rules.
+
+Label pending manuals as granting no tools. For each captured `$TOOLS` range,
+intersect its original bullets with the same request's enabled names. Don't
+rebuild old lists from all current grants: that would insert unrelated tools
+into earlier instructions. A shared grant survives. Leave literal examples,
+other substitutions and the history itself unchanged. A request captured
+before revocation must still render exactly as before.
 
 Both tool clearing and handoff retain pending manuals in SYSTEM. **Removing permission and retiring an instruction body are different operations.** This chapter implements the former, not a new manual-retirement scheme.
 
@@ -23214,6 +23227,22 @@ and checks overlapping ranges. Dispatcher tests compare bytes after refusal,
 including two overlapping matches in `aaa`, and check original coordinates,
 adjacency, deletion and evidence with and without a reader. The guarantee is
 all-or-none guard validation for one file, not recovery after a failed write.
+
+## The stale enabled-tools list
+
+After unloading `work-products`, the native `offer_work_product` declaration
+was gone but loading `code-tools` advertised it in prose. The authority test
+already checked declarations and denied execution; it failed when we checked
+the generated list too. One activation path included pending grants. Even
+with that corrected, replaying frozen instructions could repeat a stale list.
+
+Chapters 9 and 14 separate recorded substitutions from their current display.
+Keep the manual, mark pending status and project the generated ranges only.
+Tests exercise load, unload, later activation, repeated lists, shared grants,
+ordinary bullets, frozen requests and restored snapshots across providers.
+Older saves lack ranges: recognize the shipped `Enabled tools:` bullet format
+as a compatibility heuristic, not arbitrary custom headings. Old examples or
+past dialogue can still name a revoked tool; neither grants permission.
 
 ---
 
