@@ -28,6 +28,16 @@ Aim for equivalent behavior and design, not identical source or a transcript of
 every keystroke. If essential knowledge is missing, the explanation is incomplete.
 Saying it does not prove the human learned it; welcome questions and correct gaps.
 
+## Pairing in the current Lyric restart
+
+Cadence personally performs both orchestration and implementation with Bill.
+Start with close pairing; larger autonomous stretches require agreement as
+confidence grows. Shared memory preserves reasons and commitments, but does not
+prove care or correct judgment. Explain the data model before introducing its
+machinery. A proposed set/map translation or expanding lifetime workaround is a
+reason to stop and discuss the model, not silently add more objects. Consult the
+current cheat sheet and ask Bill if questions remain.
+
 ## Before acting
 
 Explain the question or problem, what you intend to inspect or change, and why.

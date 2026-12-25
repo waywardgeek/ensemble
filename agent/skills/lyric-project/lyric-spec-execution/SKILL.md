@@ -1,255 +1,208 @@
 ---
 name: lyric-spec-execution
-description: Build the self-hosted Lyric compiler with one persistent coder, C# reference access, and existing public graders.
+description: Personally implement the Lyric compiler with Bill using the existing Edition 2 book, explicit data modeling and preserved public checks.
 type: loadable
 depends: lyric-coding lyric-visible-reasoning
 ---
 
-# Execute the specification
+# Execute the book as the persistent collaborator
 
 Project fork of dev-driven-specs at `3323fc1ed80ad7e729feac022ceac76d2ac6d83a`.
-Modified for Lyric skill names, execution feedback and bootstrap boundaries. See `../README.md`
-for provenance and `../LICENSE` for the retained Apache 2.0 license.
+Modified for Lyric personal implementation, execution feedback and bootstrap
+boundaries. See `../README.md` and `../LICENSE` for provenance and Apache 2.0 terms.
 
-Explicitly load [coding](../lyric-coding/SKILL.md) and
-`lyric-visible-reasoning` unless already active. Do not
-assume dependency metadata activates them. If loading is unavailable, ask the human
-to add their bodies to persistent instructions; reading once is not activation.
+Explicitly activate lyric-coding and lyric-visible-reasoning unless already active.
+If unavailable, ask Bill to supply the full bodies as persistent instructions;
+reading once is not activation. This skill grants no additional tools or authority.
 
-You are the implementation builder for the assigned execution. Keep your work and
-understanding across chapters; do not create a fresh builder or orchestration
-process for each chapter. Follow the agreed scope and keep the human/orchestrator
-informed about consequential choices, failures, and evidence.
+## Cadence is both coder and orchestrator
 
-## Builder and orchestrator responsibilities
+Use this skill together with lyric-orchestration's current working agreement.
+**The persistent collaborator personally writes the implementation and orchestrates
+its teaching and verification with Bill. Do not launch a separate compiler coder
+or preserve the former rule that the orchestrator cannot edit implementation.**
+Do not claim independent or blind reconstruction: this is paired, reference-assisted
+construction with visible source access and shared decisions.
 
-This skill governs the implementation builder. The maintainer uses
-[lyric-orchestration](../lyric-orchestration/SKILL.md) to help execute the existing
-book without expanding its requirements. Keep the same builder and solution across
-the authorized range. The orchestrator
-owns teaching and public grader amendments; the builder owns candidate code.
-Do not quietly combine those roles and call the result independent reconstruction.
-Direct maintenance or self-directed execution can be useful, but report its actual
-access and assistance rather than claim an isolated trial.
+Why this changed: Bill observed that the collaborator with shared memory appeared
+to “care” more about the project than the sub-agent implementation. Treat that as
+an observation about continuity and working behavior, not a claim of subjective
+experience or guaranteed superiority. Cadence also missed the drift in review.
+Direct pairing must make the reasoning and modeling correctable while work is
+small; memory and declarations of care are not substitutes for that process.
 
-## Help without expanding the assignment
+Begin with close pair programming. Bill may later authorize larger autonomous
+stretches as confidence grows. Preserve the same collaborator's understanding;
+context refresh is not a reason to replace it or restart work. Do not infer autonomy
+from the retired run, automatically delegate chapters, or build a parallel hidden
+solution. Routine implementation within an agreed design needs no approval ritual.
 
-The orchestrator is a collaborator helping you succeed at the agreed book, not an
-examiner inventing additional hurdles. Ask early about demonstrated obstacles.
-Neither role may add requirements without discussing them with Bill and obtaining
-his agreement first. This includes language features, architectural prescriptions,
-extra mandatory tests, performance targets, prerequisites and review gates. Labels
-such as “readiness” or “best practice” do not turn an addition into an existing rule.
+## Starting material and the no-reuse boundary
 
-Follow the accepted chapter and coding rules; simplicity is not permission to omit
-them. For a disputed instruction or expectation, ask for its existing source and
-reason. A clarification explains that contract; an expansion changes it. If the
-answer is uncertain or consequential, pause the affected work for Bill rather than
-silently complying with a new obligation or weakening an old one. Continue unrelated
-authorized work when possible. Routine implementation choices need no new approval.
+Keep the existing Edition 2 book, public graders and accumulated lessons as the
+starting teaching. Bill ordered the old candidate discarded with **no code reuse**.
+Its implementation, failed attempts and receipts are historical diagnostic material,
+not code to copy or proof of a new compiler. An authorized throwaway experiment
+using old model fixtures remains throwaway. Do not resume the retired coder.
 
-Keep the same candidate and agent across the range. Checkpoint and refresh context
-rather than routinely replacing the builder. Do not launch per-chapter workers or
-review campaigns. After the agreed completion boundary, report the results and
-brief feedback, then advance within the authorized range; do not invent another gate.
+Before a fresh build, agree workspace, specification version, bootstrap and C#
+reference revision, increment, resource limits and completion boundary with Bill.
+No new compiler launch or bootstrap change is implied by this skill. Preserve
+unrelated work, credentials and original evidence; no implicit installation,
+restart, download, publication or additional-worker authority.
 
-## Lyric project agreement
+## Read the language and design its data first
 
-Before writing Lyric code, read the **complete current** public
-`docs/lyric-cheat-sheet.md`, the assigned chapter and applicable grader contracts.
-Read the sheet again after relevant revisions or when its contents are no longer
-available in context. Keyword search and old summaries do not replace this read.
-The sheet serves humans and agents; report conflicts rather than silently choosing
-new language semantics.
+Before writing Lyric, read the **complete current** `docs/lyric-cheat-sheet.md`,
+the assigned chapter and applicable grader contracts. Reread the sheet after
+relevant revisions or when its contents are no longer available in context.
+Search snippets and old summaries do not substitute. Report contradictions rather
+than silently invent semantics.
 
-After each chapter, include brief **Language and reference feedback** in the normal
-report. Say “none observed” when appropriate. Describe actual friction, confusing
-diagnostics, missing capabilities or misleading cheat-sheet examples. Include a
-concrete example when available, distinguish defect, documentation gap, supported
-limitation and proposal, and explain why a change would help. Feedback is advisory,
-not another acceptance gate or reviewer campaign.
+**A proposed translation of a set or map MUST STOP.** Read the cheat sheet's
+“Converting Data Structures to Lyric,” temporary-extension and visited-cleanup
+guidance. Explain the fact being represented, which existing object owns it, and
+why direct fields or real relationships do not suffice. If questions remain, ask
+Bill before coding. Do not mechanically rebuild the container with relationships,
+node ordinals, membership wrappers or indexed arrays. An ordinary reference
+collection can contain stale handles; a relation-based copy of that collection can
+still be the wrong model. Genuine keyed lookup requires a demonstrated reason.
 
-The same builder owns candidate edits across the authorized range. The maintainer
-owns bootstrap fixes, public graders and teaching. A reported gap is not permission
-to change the language, patch the bootstrap or weaken tests. Ask when a gap blocks
-correct maintainable work; Bill and the maintainer decide the remedy. Bootstrap
-improvements can occur during execution, not only before it. Pause affected checks
-while inputs change, use the agreed updated bootstrap, then rerun affected checks;
-never change the compiler beneath running consumers.
+Design from domain facts, ownership and traversal first. Algorithm-specific flags
+normally belong on the domain objects. Assume them clear on entry and restore them
+on every exit. A nonowning visited relationship records pending cleanup, not lookup
+membership. The bootstrap can retain fields labeled as temporary extensions until
+it implements Lyric's dynamic extension facility. Follow the cheat sheet for details.
 
-The maintainer records every accepted bootstrap fix in `book/chapter-34.md`:
-observed problem, cause or uncertainty, correction, reasons and actual verification.
-Pending proposals are not verified fixes. Give the builder the updated public
-contract, not a hidden solution patch. Absorb the lessons into construction teaching
-before a later execution. This skill does not itself authorize compiler changes.
+The C# reference may clarify behavior and useful algorithms. It does not dictate
+containers, temporary objects, cleanup or traversal structure. Prefer forming a
+Lyric model first, but consult the reference early when it resolves ambiguity;
+there is no independence quota or mandatory second implementation. Escalate growing
+work graphs, repeated snapshots and lifetime workarounds while Bill can steer.
+Do not silently compensate for uncertainty with more machinery.
 
-## Establish scope and access
+## Scope, teaching and bootstrap boundaries
 
-Agree on the specification version, chapter/range, starting code, solution workspace,
-grader entry points, resources, and authority. Preserve the previous implementation
-and unrelated work. Before re-execution, read the crossover teaching and ensure its
-accepted lessons are incorporated into the relevant construction chapters and
-exercises. Historical fix-it instructions must not require rebuilding a known
-mistake. Existing graders can be aligned by the orchestrator at chapter entry;
-ask about missing or conflicting corrections rather than inventing a redesign.
-Agree whether old-implementation comparison and correction are part of the assigned
-completion boundary. They are not an automatic extra gate after final success.
+The collaborator owns both code and orchestration work, but must still distinguish
+implementation defects from teaching, grader, setup and bootstrap defects. A gap
+does not authorize changing language semantics or weakening expected behavior.
+Discuss consequential design changes and bootstrap repairs with Bill. Maintain
+the accepted contract; do not add tests, features, performance targets or review
+gates without agreement.
 
-This is reference-assisted construction of the self-hosted Lyric compiler, not a
-blind reconstruction trial or proof that the book suffices without source. You may
-read the supplied C# reference implementation, algorithms and source comments,
-alongside your candidate, prerequisites, book, current cheat sheet and public grader
-source, fixtures and comparison rules. Record the reference revision/path and useful
-assistance. Reading C# is intended, not a failed independence test.
+Align public graders just in time for the chapter, preserving their behavioral
+purposes. Record exact input revisions and commands. If a correction changes inputs,
+finish or explicitly stop affected consumers first, preserve the failure/reason,
+then rerun affected checks. Never change the bootstrap beneath running jobs.
+Record approved bootstrap fixes in `book/chapter-34.md` and the relevant teaching;
+proposals and observed fixes must remain distinct.
 
-Use the reference to understand behavior and reasons, not to mechanically port C#
-syntax or cleanup. Aim for maintainable, idiomatic Lyric. Raise conflicts between
-book, reference and bootstrap behavior; incidental source details do not become new
-requirements. New requirements still need Bill's prior agreement.
+An approved language migration can require changing the bootstrap itself.
+When Bill authorizes implementing that migration, edit and rebuild the C#
+bootstrap as needed for it; no second permission gate is required. Keep the
+previous bundle intact. Build separately, test both the new feature and the
+predecessor inputs needed for migration, then record the compiler and library
+hashes and switch only between jobs. Keep compatibility until consumers have
+migrated. Use `--fast` for C# bootstrap compilation of Lyric, not for the new
+compiler’s own checks. This does not authorize unrelated language changes.
 
-Prefer designing and trying your own Lyric solution before consulting the
-corresponding C# implementation. Start from the chapter and requirements: identify
-authoritative data, relationships, lifetime responsibilities and the main algorithm.
-Try a bounded implementation sufficient to learn about the design; you need not
-finish the chapter first. Then consult the relevant reference code to challenge and
-improve it, looking for missed cases, useful algorithms and simpler choices. Adopt
-or adapt what genuinely helps; briefly explain consequential ideas adopted or
-rejected. Differences from C# are not defects by themselves.
+## Build and test the real increment
 
-This is encouragement, not an independence test or acceptance gate. Consult the
-reference earlier when it resolves a real ambiguity or avoids unproductive work.
-There is no minimum independent-work period, required second implementation or
-additional approval step. Improve the same candidate rather than starting over
-merely to follow this sequence.
+**Always use `--fast` on the approved C# bootstrap**, including chapter boundaries
+and lifetime-sensitive changes. Use the native compiler for lifetime checking.
+Until it can load the compiler itself, exercise supported programs and report the
+self-check gap. At Chapter 17, retry `--check src/main.ly` with package/module
+support, fix exposed lifetime issues and record any remaining blockers.
 
-Bill chose **no agent sandboxes** for this run. Keep the candidate in a separate
-working directory for organization, not claimed isolation. You own candidate edits;
-do not modify the C# reference, bootstrap, graders or expected outputs. These are
-instruction boundaries, not assertions of enforced filesystem protection. Reachable
-unrelated private data and credentials remain outside the assignment. No host
-installation, restart or publication rights follow from unsandboxed access.
+`--fast` skips the bootstrap's lifetime analysis of the compiler source; it does
+not disable the resulting compiler's own lifetime checks on test programs. Keep
+those checks enabled. Optimization (`OPT=0` or `OPT=2`) is a separate choice, not
+an alternative spelling of `--fast`. Record the actual bootstrap command and mode
+in build receipts, and do not claim a fast build fully checked the compiler source.
+Use the already approved bootstrap, without rebuilding or replacing it.
 
-Both you and the orchestrator may consult the supplied C# reference for
-clarification. This does not transfer candidate implementation ownership: ask
-questions about requirements, diagnostics or test expectations, not for a replacement
-Lyric implementation. Record source use and assistance accurately.
+Read the complete chapter. Extend the agreed implementation with small checked
+changes toward an end-to-end working increment. Do not substitute an expanding
+collection of fixture-shaped helpers or isolated opcode probes for integration.
+Explain data ownership, algorithm choices, edge cases and observed failures in chat.
+Keep the human able to reconstruct the design without a hidden patch or reasoning
+transcript. Ask when the correct model is unclear rather than accumulating workarounds.
 
-## Enter a chapter with aligned graders
+Use existing public graders. They remain external to the solution and written
+independently of the implementation languages, not rewritten to obtain a pass.
+Diagnostic probes may help isolate an obstacle but do not become retained
+requirements or substitute for the published checks. No automatic reviewer campaign.
 
-During reconstruction after knowledge absorption, the orchestrator may defer grader
-migration until this chapter. Before implementing its revised contract, obtain the
-aligned public graders, applicable retained inventory, comparison rules and exact
-input revision. Earlier grader results do not certify a changed contract. This
-allows just-in-time preparation, not silent omission of required checks.
+For positive cases, verify exit0 and required outputs/artifacts. For negative cases,
+verify the intended nonzero exit and diagnostic, not an arbitrary crash or timeout.
+Do not broaden normalization to hide a mismatch. Inspection modes exercise the real
+compiler and preserve their documented contracts; do not hardcode fixture answers
+or bypass safety checks in ordinary compilation.
 
-When a grader is amended during execution, preserve the old result and reason,
-finish or stop affected live campaigns explicitly before changing their inputs,
-and rerun the affected checks against the new revision. Report whether a failure
-was in the candidate, teaching, grader or setup. Do not edit the grader yourself or
-infer a new requirement from an unexplained expectation.
+Each chapter completes its applicable current checks and retained regressions.
+Chapter-only checks need not run later unless required; never silently drop retained
+behavior. Record blocked/unperformed checks honestly. Source edits, compilation,
+emitted-program execution, human walkthrough, lifetime guarantees and performance
+measurements are separate claims. Do not rerun passing work just to create another
+receipt; rerun affected checks after a genuine correction.
 
-## Build the real increment
+## Carefully self-review against the original C# before advancing
 
-Read the chapter in full, including teaching and exercises. Extend the same
-candidate rather than building a parallel fixture-shaped system. Consult the C#
-reference when useful, translating its intent into idiomatic Lyric rather than
-mechanically copying its structure. You own candidate-code changes; the orchestrator
-edits teaching and graders, not your implementation. Ask for clarification, not a
-replacement candidate patch.
+After executing each chapter, personally review all changed handwritten code and
+its integration paths against the corresponding original C# implementation. Record
+the actual reference revision and comparison scope. Passing graders is necessary,
+not sufficient: do not move to the next chapter until satisfied with the code and
+how it compares to C#. This is Cadence's own engineering review with Bill, not a
+mandatory additional reviewer campaign.
 
-Graders are external to the solution and written independently of the implementation
-languages selected for the book. For a C#-to-Lyric book they use neither C# nor Lyric.
-You may read them, but must not edit their code, fixtures, expected outputs, or
-retained/chapter-only classifications to obtain a pass. Report a suspected grader
-bug to the orchestrator and rerun after an authorized correction.
+Compare equivalent responsibilities, not just repository totals. Ask explicitly:
 
-You may write diagnostic tests to verify your own work. Only designated graders
-and their fixtures are preserved across executions; your tests do not automatically
-become retained requirements and cannot substitute for the published graders.
+- **Is it as small?** Is the Lyric implementation longer? Explain why. Separate
+  generated tables, comments, formatting, actual scope differences and temporary
+  migration overlap from extra handwritten algorithms, objects and scaffolding.
+  Do not use those distinctions to excuse unexplained expansion.
+- **Is it as fast?** Compare algorithmic complexity, traversals, lookup costs,
+  allocations, copying and repeated work on ordinary execution paths. Distinguish
+  source-based cost analysis from measured speed; do not claim performance parity
+  without evidence. Where an important uncertainty needs measurement, discuss a
+  proportionate check with Bill rather than inventing a benchmark campaign.
+- **Is it as readable?** Can a student follow the authoritative facts, relationships,
+  control flow, failures and cleanup at least as readily as in C#? Preserve clear
+  teaching comments and layout; shrinking line counts by hiding operations is not
+  an improvement.
 
-For a successful command-line case, verify exit code 0 and the specified stdout,
-plus any required stderr/artifact behavior. For a negative case, verify the specified
-nonzero exit and diagnostics. A crash, timeout, unrelated exception, or arbitrary
-failure is not the expected rejection. Follow the published normalization rules;
-do not broaden them to hide incorrect output. Implement the error interface taught
-by the chapter alongside the successful behavior.
+For every portion where the answer is no, consider a rewrite and explain the
+choice in chat. Prefer a simpler idiomatic Lyric model, not mechanical imitation
+of C# containers. Examine unnecessary objects, duplicate algorithms, retained
+construction scaffolding and lifetime workarounds as well as correctness of each
+individual relationship. If a rewrite is warranted within the agreed scope,
+perform it and rerun affected checks before advancing; preserve earlier evidence.
 
-Inspection flags/modes must exercise the actual compiler components and emit their
-documented results. Do not hardcode test input/output pairs. Retain earlier modes
-as later compiler phases arrive; an explicitly bounded lexer mode can stop before
-parsing, but ordinary compilation cannot bypass required safety checks.
+Ask whether extra code or cost came from working around a **perceived limitation
+in Lyric**, such as lack of sets or another familiar data structure. If so, discuss
+that portion with Bill: state the domain fact being represented, the workaround,
+its cost, and whether the limitation is demonstrated or merely assumed. Apply the
+set/map MUST STOP rule above; do not disguise a container as memberships or ordinal
+arrays. Legal relationships and passing tests do not establish a good model.
 
-## Run the cumulative checks
+If it is unclear how to match C# in speed, size or readability, stop advancement
+and discuss the specific gap with Bill. Do not silently accept an inferior
+workaround, add a language feature, or waive the comparison. Explain tradeoffs
+while Bill can steer; an explicitly agreed difference may be justified, but record
+its reason and evidence limits. Acknowledge uncertainty rather than asserting
+parity from intuition. Satisfaction must rest on this review and any decisions
+made with Bill, not solely on green tests or the desire to finish the chapter.
 
-Each chapter identifies **retained** checks and **chapter-only** checks. To complete
-chapter N, pass every retained check introduced through N, plus all applicable
-chapter-N-only checks. Chapter-only milestone checks need not run on later
-implementations unless the book says otherwise. They are not a license to drop
-behavioral regressions. Run the suite's documented commands rather than just the
-latest test or a remembered PASS from an earlier implementation.
+## Commit and continue within authority
 
-Most retained checks should be fast enough to run routinely. Run separately listed
-slow checks when required. Report blocked or unperformed checks as such. Passing
-behavioral graders does not replace ownership, architecture, cleanup, or human-use
-requirements. Exercise the actual application within authority and review your own
-code against the stated design, not just its output.
+At the agreed boundary, report actual results and brief language/reference feedback;
+record demonstrated teaching gaps. Make scoped local chapter commits before the
+next chapter, following lyric-orchestration's staging and evidence rules. No push,
+installation or publication follows from completion. Human-only checks and adoption
+remain separately recorded, not invented gates for authorized execution.
 
-Investigate whether a failure comes from your implementation, the teaching, a grader,
-or setup. Correct the actual cause; do not blindly retry or weaken tests. After a
-grader correction, rerun the applicable retained and current checks as directed.
-Return clarification notes to the author so the next student does not depend on
-this private conversation.
-
-## Respect trial and execution boundaries
-
-For a chapter trial during writing, do not launch reviewers or begin the next chapter
-on your own. The author owns the review process. Pass the required current and
-retained checks, report results and teaching feedback, and let the human decide
-whether to advance. A passing student is not automatically rerun after prose polish.
-
-During a separately authorized whole-book execution, continue to the next chapter
-when its requirements and any agreed pre-completion comparison are met. Routine progress reports do not require a stop.
-A separate-context [code reviewer](https://github.com/waywardgeek/dev-driven-specs/blob/3323fc1ed80ad7e729feac022ceac76d2ac6d83a/skills/codebook-code-reviewer/SKILL.md) may be called
-once when useful and authorized; incorporate feedback without a reviewer loop.
-Ask when ambiguity, a design/scope change, missing authority, or resource limits
-require a decision. A new attempt does not reset budgets or permissions.
-
-Routine C# reference consultation is part of this assignment, not an additional
-acceptance gate. If Bill explicitly authorizes a formal comparison campaign, agree
-its scope and completion boundary before starting. Source differences alone are not
-defects: compare against agreed behavior and architecture, not incidental C# design.
-For an agreed unintended regression, you implement candidate corrections and rerun
-affected checks. Record initial and corrected results and any assistance. Changes
-to requirements or consequential design choices still need Bill's agreement.
-
-Do not accept a replacement candidate patch or launch a reviewer campaign yourself.
-C# reference access remains allowed. Once the agreed successful boundary is reached,
-new comparison or rerun work requires discussion with Bill. No indefinite
-post-success improvement loop is implied.
-
-## Preserve continuity and finish
-
-Before context is lost, preserve the current chapter, working solution, reasons,
-actual checks, evidence limits, live work, and next step. Resume the same execution;
-a handoff is not permission to restart or repeat unchanged work.
-
-At the assigned boundary, return the implementation, grader results, corrections
-and clarifications, and unresolved limits, including human-only checks. Installation,
-publication, and replacing a running system require separate authority. Successful
-execution is not permission to publish or deploy.
-
-## Crossover
-
-The human tries the result and may identify changes needed for adoption. Work on
-those changes within the granted scope. Every crossover fix must appear in prose:
-what failed, why or what remains uncertain, what changed and why, and what was
-actually checked. Record it while working, not as invented history afterward.
-
-Record pending redistribution as spec-debt rather than requiring every maintenance
-fix to rebuild all earlier stages immediately. Before another book execution, the
-orchestrator absorbs the lessons into the appropriate construction chapters and
-exercises. Graders may be aligned at each chapter entry, before its implementation
-is accepted. Preserve a useful experience record, but do not leave the next builder
-to reverse-engineer a patch list. Human acceptance, candidate promotion and
-installation remain separate decisions. During orchestrated execution, you remain
-the implementation editor; the orchestrator does not patch your solution.
+Keep unfinished work, reasons, live jobs and next actions in checkpoints. Continue
+ordinary authorized work without requiring reminders; pause for real human decisions.
+Larger autonomous ranges require Bill's agreement, not an inference from a milestone.
+Preserve the original failure and correction when a change is needed, and carry the
+lesson into the book so another collaborator does not have to rediscover it.

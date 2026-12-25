@@ -87,6 +87,42 @@ snapshot inspection. Ordinary aggregate borrowing is not independent copying;
 explicit copy, counted holders and ownership transfer have different cleanup roles.
 Permanence is not immutability or stable interior storage.
 
+## 8a. STOP before translating sets or maps
+
+**If you propose translating a set or map into Lyric, you MUST STOP.** This is a
+modeling red flag, not an invitation to implement the same container with relation
+statements. Before coding, read the current cheat sheet sections “Converting Data
+Structures to Lyric,” “Algorithm State as Temporary Class Extensions,” and “Flags
+and Visited-Node Cleanup.” Explain the underlying fact and its natural owning
+object. If any modeling questions remain, ask the human rather than improvise a
+container or lifetime workaround. Genuine keyed lookup can be justified, but is
+not the default for facts about an object already in hand.
+
+Prefer flags/results on domain objects and actual relationships. Do not turn a
+known object into a definition ordinal, hash it, and find a wrapper pointing back
+to it. Do not disguise sets/maps as ordinal-indexed arrays, bit vectors, membership
+objects or a second identity registry. Ordinary object references outside maintained
+relationships can go stale; rebuilding them as relations can fix detachment while
+retaining the wrong abstraction. Reconsider the model when checker refusals lead
+to proliferating wrappers, retained snapshots or delayed destruction.
+
+Algorithm flags are assumed clear at entry and must be cleared on all exits,
+including errors. Constructors and prior cleanup establish that invariant. Keep
+current-path facts distinct from exit guarantees and ownership facts. To avoid
+repeating a complex traversal, use a nonowning visited relationship from the owner
+to touched objects; a singly linked list is enough. Queue each node at most once,
+using actual cleanup membership rather than a flag that may change mid-pass.
+Cleanup repeatedly removes the first visited link and clears the flags without
+destroying the node. The list records pending cleanup work; flags answer queries
+directly. See the cheat sheet for traversal, deletion and overlapping-use limits.
+
+Lyric the language supports dynamic class extensions; the bootstrap does not yet
+implement them. Keep algorithm-specific fields on the classes for now, comment
+them as temporary extensions, and accept resident storage. When supported, the
+extension's working storage exists only while active. Do not emulate this missing
+bootstrap feature with external maps or wrapper graphs, or make its implementation
+a new self-hosting prerequisite without the human's agreement.
+
 ## 9. Apply KISS and YAGNI
 
 **KISS — Keep It Simple.** Implement the required behavior with the simplest clear design that respects these rules. Prefer direct operations on known objects and reuse suitable existing code. Remove unnecessary indirection, duplicated mechanisms, and layers that merely pass data along. Preserve useful explanations of non-obvious decisions; fewer lines alone do not mean a simpler design.
