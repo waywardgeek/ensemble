@@ -1,15 +1,21 @@
 ---
 name: coding
-description: Hub-and-spoke architecture, authoritative state, complete relationships, explicit destruction and readable teaching code.
+description: Single-module libraries, hub-and-spoke systems, authoritative state, complete relationships, explicit destruction and readable teaching code.
 type: loadable
 ---
-# Coding: hub-and-spoke design and explicit relationships
+# Coding: module boundaries and explicit relationships
 
 Use these rules when building or reviewing the system. They apply during interactive development and autonomous execution. Keep them loaded as instructions; reading this file once is not activation. The C# mapping below is specific to that language; preserve the ownership and dependency rules when mapping them to another language.
 
-## 1. Use a hub-and-spoke implementation
+## 1. Start with one module
 
-One Common module declares the shared vocabulary: the core data types, their relationships, and every function callable from another module. Common is a leaf in the application dependency graph: it imports no functional application module.
+A library can have several files in one directory. Keep contracts beside their
+implementations and give clients one import. Organizing files by responsibility
+does not require separate modules.
+
+Introduce hub-and-spoke when multiple functional modules need shared vocabulary
+and contracts. Don't manufacture spokes to justify a hub. In that design,
+one Common module declares the shared vocabulary: the core data types, their relationships, and every function callable from another module. Common is a leaf in the application dependency graph: it imports no functional application module.
 
 Functional modules include Common, not one another. They implement the operations declared in Common. The top-level orchestration module may import any module to construct and connect the system. Do not turn Common into a collection of algorithm implementations.
 
@@ -31,7 +37,7 @@ In C#, use ordinary object references, not unsafe pointers. Do not add separate 
 
 ## 5. Reach data and services through the relationships
 
-Required data and operations must be straightforward to reach from the object that needs them, including logging code. Traverse the parent relationships. Declare the necessary access paths and operations in Common.
+Required data and operations must be straightforward to reach from the object that needs them, including logging code. Traverse the parent relationships. In a hub-and-spoke system, declare shared access paths and operations in Common.
 
 If access is awkward, correct the model or its declared operations. Do not compensate with duplicated fields, global searches, reconstructed identifiers, runtime type discovery, or callback plumbing.
 
@@ -58,7 +64,9 @@ Declare a type's value-like role explicitly so this exception is clear. It does 
 
 ## 8. Map the rules directly to C#
 
-For C# projects, use C# 14 on .NET 10 or a later compatible version to separate constructor declarations from implementations too. This mapping does not choose a language for a new project.
+For a single C# module, keep declarations and bodies together. The following partial-member rules apply to hub-and-spoke systems.
+
+For those C# projects, use C# 14 on .NET 10 or a later compatible version to separate constructor declarations from implementations too. This mapping does not choose a language for a new project.
 
 - **Common owns declarations.** Put the shared class and struct declarations, all their persistent fields and relationships, and every operation callable from another module in Common source files. Declare callable methods and constructors as partial members with explicit accessibility and a semicolon, not a body. Do not put algorithms or accessor bodies in Common.
 - **Functional modules own implementations.** Put the matching partial type sections and member bodies in the responsible module directories. Each declared partial member has exactly one implementation. Keep temporary algorithm variables local; do not hide additional persistent object state in implementation files.
@@ -76,7 +84,7 @@ For example, `Common/Node.cs` declares the partial `Node` type, its data, and si
 
 **YAGNI — You Aren't Gonna Need It.** Implement current requirements, not imagined future ones. Do not add speculative features, frameworks, registries, configuration options, extension points, or general-purpose abstractions. Add a mechanism when a concrete requirement justifies it, not because it might become useful later.
 
-Simplicity does not excuse missing parent relationships, incomplete destruction, duplicated facts, or violations of the hub-and-spoke structure. Those are requirements, not optional machinery.
+Simplicity does not excuse missing parent relationships, incomplete destruction, duplicated facts, or dependencies between spokes in a hub-and-spoke system. Those are requirements, not optional machinery.
 
 During development, explain consequential changes in the shared vocabulary and architecture to the human before committing to them. During execution, follow the agreed specification and raise consequential departures. Routine implementation within that agreement does not need per-function permission. Tests and working demonstrations do not excuse violations of the structural rules.
 

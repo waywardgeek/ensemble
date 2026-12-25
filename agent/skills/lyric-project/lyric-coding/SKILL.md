@@ -1,9 +1,9 @@
 ---
 name: lyric-coding
-description: Hub-and-spoke architecture, authoritative state, complete relationships, explicit destruction and readable teaching code.
+description: Single-module libraries, hub-and-spoke systems, authoritative state, complete relationships, explicit destruction and readable teaching code.
 type: loadable
 ---
-# Coding: hub-and-spoke design and explicit relationships
+# Coding: module boundaries and explicit relationships
 
 Project fork of dev-driven-specs at `3323fc1ed80ad7e729feac022ceac76d2ac6d83a`.
 Modified for Lyric skill names, declarations and generated cleanup. See `../README.md`
@@ -11,9 +11,15 @@ for provenance and `../LICENSE` for the retained Apache 2.0 license.
 
 Use these rules when building or reviewing the system. They apply during interactive development and autonomous execution. Keep them loaded as instructions; reading this file once is not activation. The Lyric mapping below preserves these ownership and dependency rules with generated cleanup.
 
-## 1. Use a hub-and-spoke implementation
+## 1. Start with one module
 
-One Common module declares the shared vocabulary: the core data types, their relationships, and every function callable from another module. Common is a leaf in the application dependency graph: it imports no functional application module.
+A library can have several files in one directory. Keep contracts beside their
+implementations and give clients one import. Organizing files by responsibility
+does not require separate modules.
+
+Introduce hub-and-spoke when multiple functional modules need shared vocabulary
+and contracts. Don't manufacture spokes to justify a hub. In that design,
+one Common module declares the shared vocabulary: the core data types, their relationships, and every function callable from another module. Common is a leaf in the application dependency graph: it imports no functional application module.
 
 Functional modules include Common, not one another. They implement the operations declared in Common. The top-level orchestration module may import any module to construct and connect the system. Do not turn Common into a collection of algorithm implementations.
 
@@ -35,7 +41,7 @@ Use ordinary Lyric object handles, not native pointers as substitute relationshi
 
 ## 5. Reach data and services through the relationships
 
-Required data and operations must be straightforward to reach from the object that needs them, including logging code. Traverse the parent relationships. Declare the necessary access paths and operations in Common.
+Required data and operations must be straightforward to reach from the object that needs them, including logging code. Traverse the parent relationships. In a hub-and-spoke system, declare shared access paths and operations in Common.
 
 If access is awkward, correct the model or its declared operations. Do not compensate with duplicated fields, global searches, reconstructed identifiers, runtime type discovery, or callback plumbing.
 
@@ -63,7 +69,7 @@ Declare a type's value-like role explicitly. Choose representation according to 
 ## 8. Map the rules to Lyric
 
 Read the complete current `docs/lyric-cheat-sheet.md` before writing Lyric code.
-Preserve Common vocabulary and functional module responsibilities using Lyric's
+For hub-and-spoke systems, preserve module responsibilities using Lyric's
 modules/packages, bodyless declarations and matching implementations. Signatures,
 parameter names, visibility and acquisition modes must agree. Do not recreate C#
 partial-file mechanics with wrappers, dispatch or service bags.
@@ -96,7 +102,7 @@ before claiming a performance improvement. Preserve correctness, ownership, and
 readability. This principle does not create new benchmark thresholds or acceptance
 gates without the project owner's agreement.
 
-Simplicity does not excuse missing parent relationships, incomplete destruction, duplicated facts, or violations of the hub-and-spoke structure. Those are requirements, not optional machinery.
+Simplicity does not excuse missing parent relationships, incomplete destruction, duplicated facts, or dependencies between spokes in a hub-and-spoke system. Those are requirements, not optional machinery.
 
 During development, explain consequential changes in the shared vocabulary and architecture to the human before committing to them. During execution, follow the agreed specification and raise consequential departures. Routine implementation within that agreement does not need per-function permission. Tests and working demonstrations do not excuse violations of the structural rules.
 
