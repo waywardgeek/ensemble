@@ -1,3 +1,23 @@
+# Current repair: unrestricted search blocked Doc writer
+
+December 13: a managed thread capture of the installed Cadence host found a
+`SearchFiles` worker blocked in native `open` through unrestricted
+`Sandbox.OpenFile`. History append, other search work and GUI job-output readers
+waited for that Sandbox gate. Doc writer could not answer work-status queries;
+selecting it stalled that browser connection's later controls. Separate socket
+checks selected all six other top-level Agents successfully.
+
+Search now uses the existing `OpenRegularRead` operation. An isolated persistent
+Agent/FIFO regression fails before the change and passes afterward, including
+ordinary search results, subsequent status and direct-pipe refusal. All four
+sandbox test groups pass. The GUI candidate builds with zero warnings/errors.
+Adjacent tool and search-evidence checks fail on edit-only diagnostic disclosure
+and search line-bound omissions respectively; both reproduce in an isolated
+build with only this search repair removed. They are not certified by this pass.
+Chapter 18 records why unrestricted search needs the same nonblocking read.
+No installed binary or running host changed; live recovery requires a separately
+authorized stop and installation. Preserve the other ongoing source edits.
+
 # Current repair: malformed skill isolation; core recovery pending
 
 On December 2, Cadence stopped replying and then refused startup after a newly

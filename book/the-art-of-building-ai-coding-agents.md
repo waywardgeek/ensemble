@@ -13006,6 +13006,17 @@ vanished entries and retains ordinary matches; a directly requested outside path
 still refuses. The regression unblocks its own deliberately failing baseline
 reader during cleanup rather than leaving a stuck test behind.
 
+The same rule applies to unrestricted recursive search. Use
+`Sandbox.OpenRegularRead` for each candidate, not ordinary `OpenFile`: a broad
+home-directory search can reach runtime diagnostic pipes outside a confined root.
+Waiting for a writer while holding the Sandbox gate also blocks History's journal
+writes. The Agent then cannot answer status requests, and selecting it in the GUI
+waits behind that stalled actor. Test an unrestricted Agent with persistence, a
+directory containing a FIFO and an ordinary matching file, and a status query
+after search. Search must skip the pipe and finish; a direct search of the pipe
+must refuse promptly. Release only the test's own FIFO when exercising the
+failing baseline so cleanup can join its work.
+
 File editing retains one open read/write handle across the read, exact-anchor
 check, and replacement. A second pathname lookup must not redirect the write.
 New files use exclusive creation rather than a separate existence check. If that

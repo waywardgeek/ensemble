@@ -284,7 +284,10 @@ public sealed partial class Tool
             var lineList = new List<string>();
             try
             {
-                using var input = Parent().Sandbox().OpenFile(file, FileMode.Open, FileAccess.Read);
+                // A recursive search can encounter runtime diagnostic FIFOs.
+                // Never wait for a pipe writer while holding the Sandbox gate:
+                // that also prevents History writes and stalls the Agent.
+                using var input = Parent().Sandbox().OpenRegularRead(file);
                 using var reader = new StreamReader(input);
                 while (reader.ReadLine() is { } line)
                 {

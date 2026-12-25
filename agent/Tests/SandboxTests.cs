@@ -246,6 +246,7 @@ internal static class SandboxTests
 
     internal static async Task NonregularFile()
     {
+        await UnconfinedSearchPipe();
         string tree = Path.Combine(Path.GetTempPath(), "sandbox-fifo-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tree);
         var app = new Application(TextWriter.Null);
@@ -292,6 +293,56 @@ internal static class SandboxTests
             var result = await agent.DispatchAsync(search);
             Check(!result.IsError && JsonCodec.Text(result.Parts).Contains("note:1:regular-positive"),
                 "recursive search skips FIFO and retains regular-file results");
+        }
+        finally
+        {
+            app.Destroy();
+            Directory.Delete(tree, true);
+        }
+    }
+
+    private static async Task UnconfinedSearchPipe()
+    {
+        string tree = Path.Combine(Path.GetTempPath(), "search-pipe-" + Guid.NewGuid().ToString("N"));
+        string inputs = Path.Combine(tree, "inputs");
+        Directory.CreateDirectory(inputs);
+        string pipe = Path.Combine(inputs, "pipe");
+        var app = new Application(TextWriter.Null);
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo") { UseShellExecute = false };
+            start.ArgumentList.Add(pipe);
+            using (var create = System.Diagnostics.Process.Start(start)!)
+            {
+                await create.WaitForExitAsync();
+                Check(create.ExitCode == 0, "unconfined FIFO fixture created");
+            }
+            File.WriteAllText(Path.Combine(inputs, "note"), "regular-positive");
+            var agent = new Agent(app, new Configuration(Vendor.OpenAI, "gpt-4.1", "http://127.0.0.1:1"),
+                Path.Combine(tree, "jobs"));
+            agent.InstallTools();
+            agent.StartPersistence(new PersistenceOptions(Path.Combine(tree, "save.json")));
+            var call = new ToolCallPart("search-pipe", agent.Configuration().Target(), "search_files",
+                System.Text.Json.JsonSerializer.SerializeToElement(new { path = inputs, pattern = "regular-positive" }));
+            Task<ToolResultPart> search = agent.DispatchAsync(call);
+            bool completed = await Task.WhenAny(search, Task.Delay(TimeSpan.FromSeconds(2))) == search;
+            if (!completed)
+            {
+                // Release only our synthetic FIFO so the failing baseline can
+                // finish and clean up rather than strand the test process.
+                using (var rescue = new FileStream(pipe, FileMode.Open, FileAccess.ReadWrite)) { }
+            }
+            var result = await search.WaitAsync(TimeSpan.FromSeconds(5));
+            await agent.FlushAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Check(completed && !result.IsError && result.Job?.Status == "done"
+                && JsonCodec.Text(result.Parts).Contains("note:1:regular-positive"),
+                "unconfined search must skip FIFO without blocking journal writes or status");
+            Check((await agent.WorkStatusAsync().WaitAsync(TimeSpan.FromSeconds(2))).Activity == AgentActivity.Idle,
+                "search left Agent unresponsive");
+            var direct = new ToolCallPart("direct-pipe", agent.Configuration().Target(), "search_files",
+                System.Text.Json.JsonSerializer.SerializeToElement(new { path = pipe, pattern = "x" }));
+            Check((await agent.DispatchAsync(direct).WaitAsync(TimeSpan.FromSeconds(2))).IsError,
+                "direct search of FIFO must refuse");
         }
         finally
         {
