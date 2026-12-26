@@ -189,6 +189,20 @@ handles the framing before vendor interpretation begins.
 | EOF without required protocol completion | Refuse success, even if text was visible. |
 | Missing/null required members | Return a safe protocol error, not an accidental null-reference fault. |
 
+Bound silence, not total response time. With `ResponseHeadersRead`, sending
+can finish as soon as the headers arrive. On both SSE paths, wrap the HTTP
+body below `StreamReader`. For each pending asynchronous byte read, link the
+caller's cancellation token to a fresh five-minute timer. Pass that token to
+the read itself and dispose the timer on return. Even part of a long line
+counts as activity; parsing and display callbacks aren't network waits.
+
+A caller interrupt stays cancellation. If only the timer fires, unwind the
+reader, close the body and return one safe provider failure with no completed
+parts. Let the Agent's normal retry policy decide what happens next. Don't
+race the read against a delay and abandon a still-running task. This guard
+doesn't cover waiting for headers, nonstreaming bodies or an endless series
+of heartbeats.
+
 A frame boundary is not a part boundary. One part may span many frames; one
 frame may contain several parts. Shared framing does not make the vendors'
 content semantics identical.

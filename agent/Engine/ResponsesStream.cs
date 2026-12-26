@@ -14,7 +14,7 @@ public sealed partial class Engine
         try
         {
             await using var stream = await ReadProviderAsync(() => response.Content.ReadAsStreamAsync(cancellation));
-            using var reader = new StreamReader(stream, new UTF8Encoding(false, true));
+            using var reader = new StreamReader(new IdleReadStream(stream, StreamIdleTimeout), new UTF8Encoding(false, true));
             var data = new StringBuilder();
             while (await ReadProviderAsync(() => reader.ReadLineAsync(cancellation).AsTask()) is string line)
             {

@@ -1011,6 +1011,7 @@ try
         CheckCase("Responses redacted tool results", ResponsesTests.RedactedResults);
         CheckCase("Responses plain decoding and provenance", ResponsesTests.Plain);
         await AsyncCase("Responses SSE terminal gate and summaries", ResponsesTests.Streaming);
+        await AsyncCase("Responses stalled stream and cancellation", ResponsesTests.StreamIdle);
         await AsyncCase("Responses real HTTP lens and meter", () => ResponsesTests.Transport(temp));
         await AsyncCase("Responses explicit plan authority", () => ResponsesTests.Plan(temp));
         await AsyncCase("Responses real Agent dispatch", ResponsesTests.Dispatch);

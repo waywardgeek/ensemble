@@ -493,6 +493,73 @@ internal static class ResponsesTests
         request.Response.Close();
     }
 
+    public static async Task StreamIdle()
+    {
+        using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var server = Listen();
+        var app = new Application(TextWriter.Null);
+        try
+        {
+            var engine = new Agent(app, Config(server.Prefixes.Single())).Engine();
+            engine.StreamIdleTimeout = TimeSpan.FromMilliseconds(500);
+            var wire = engine.Render(new Context()).ToJsonString();
+            foreach (string mode in new[] { "stall", "interrupt", "progress" })
+            {
+                using var cancel = CancellationTokenSource.CreateLinkedTokenSource(safety.Token);
+                var sending = engine.SendAsync(wire, cancel.Token);
+                var peer = await server.GetContextAsync().WaitAsync(safety.Token);
+                using var response = peer.Response;
+                response.ContentType = "text/event-stream";
+                response.SendChunked = true;
+                async Task Emit(string data)
+                {
+                    await response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(data), safety.Token);
+                    await response.OutputStream.FlushAsync(safety.Token);
+                }
+                if (mode == "progress")
+                {
+                    // One incomplete SSE line, lasting longer than the idle limit.
+                    await Emit(":");
+                    for (int i = 0; i < 6; i++)
+                    {
+                        await Task.Delay(125, safety.Token);
+                        await Emit(".");
+                    }
+                    await Emit("\n\n" + Terminal(Body(Text("recovered"))));
+                    response.Close();
+                    Check((await sending).Events.Any(e => e.Kind == EventKind.ResponseEnded), "Active stream timed out");
+                    continue;
+                }
+                var call = Call("");
+                call["status"] = "in_progress";
+                await Emit(Frame(new JsonObject { ["type"] = "response.output_item.added", ["output_index"] = 0, ["item"] = call })
+                    + Frame(new JsonObject { ["type"] = "response.function_call_arguments.delta", ["output_index"] = 0,
+                        ["item_id"] = "fc-private", ["delta"] = "{" }));
+                if (mode == "interrupt")
+                {
+                    await Task.Delay(50, safety.Token);
+                    cancel.Cancel();
+                    try { await sending; throw new Exception("Interrupt became a provider result"); }
+                    catch (OperationCanceledException) when (!safety.IsCancellationRequested) { }
+                    continue;
+                }
+                try
+                {
+                    var failed = await sending.WaitAsync(TimeSpan.FromSeconds(2));
+                    Check(failed.ProviderFailure && failed.Events is [{ Kind: EventKind.ErrorOccurred }]
+                        && failed.PartIDs.IsEmpty, "Partial call survived stall or timeout was not retryable");
+                }
+                catch (TimeoutException)
+                {
+                    cancel.Cancel();
+                    try { await sending; } catch (OperationCanceledException) { }
+                    throw new Exception("Provider stream stayed blocked beyond idle deadline");
+                }
+            }
+        }
+        finally { app.Destroy(); }
+    }
+
     public static async Task Transport(string root)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));

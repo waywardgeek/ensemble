@@ -412,6 +412,7 @@
   - [Frontier model catalog refresh](#frontier-model-catalog-refresh)
   - [Recovering from refused exact edits](#recovering-from-refused-exact-edits)
   - [The stale enabled-tools list](#the-stale-enabled-tools-list)
+  - [A silent provider stream after sleep](#a-silent-provider-stream-after-sleep)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -6722,6 +6723,20 @@ handles the framing before vendor interpretation begins.
 | Last frame without a blank line | Process its pending data at EOF. |
 | EOF without required protocol completion | Refuse success, even if text was visible. |
 | Missing/null required members | Return a safe protocol error, not an accidental null-reference fault. |
+
+Bound silence, not total response time. With `ResponseHeadersRead`, sending
+can finish as soon as the headers arrive. On both SSE paths, wrap the HTTP
+body below `StreamReader`. For each pending asynchronous byte read, link the
+caller's cancellation token to a fresh five-minute timer. Pass that token to
+the read itself and dispose the timer on return. Even part of a long line
+counts as activity; parsing and display callbacks aren't network waits.
+
+A caller interrupt stays cancellation. If only the timer fires, unwind the
+reader, close the body and return one safe provider failure with no completed
+parts. Let the Agent's normal retry policy decide what happens next. Don't
+race the read against a delay and abandon a still-running task. This guard
+doesn't cover waiting for headers, nonstreaming bodies or an endless series
+of heartbeats.
 
 A frame boundary is not a part boundary. One part may span many frames; one
 frame may contain several parts. Shared framing does not make the vendors'
@@ -23267,6 +23282,22 @@ ordinary bullets, frozen requests and restored snapshots across providers.
 Older saves lack ranges: recognize the shipped `Enabled tools:` bullet format
 as a compatibility heuristic, not arbitrary custom headings. Old examples or
 past dialogue can still name a revoked tool; neither grants permission.
+
+## A silent provider stream after sleep
+
+An Agent kept accepting hints hours after its provider stream stopped during
+a tool argument. No completed call followed. Sleep preceded the observation;
+the logs did not establish whether the network or the provider stalled.
+The reader could wait indefinitely without EOF or an explicit interrupt.
+
+Chapter 6 now bounds each pending SSE body read instead of imposing a limit
+on the whole turn. A loopback Responses peer held the connection open after
+partial arguments. Before the fix the test had to cancel the read itself.
+With a short test deadline the exchange instead returned a provider failure
+without a callable result. Separate cases preserve caller cancellation and
+allow one line to take longer than the limit while bytes keep arriving.
+This reproduces silence, not a physical laptop sleep or a particular network
+failure. A timer cannot run while the machine is suspended.
 
 ---
 

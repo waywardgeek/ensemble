@@ -225,6 +225,11 @@ public sealed partial class Engine
             }
             return parsed;
         }
+        catch (ProviderStreamIdleException idle)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            return new ParsedResponse([new Event(EventKind.ErrorOccurred, error: idle.Message)], [], ProviderFailure: true);
+        }
         catch (HttpRequestException ex)
         {
             // Remote diagnostic strings and URLs are never conversation facts.

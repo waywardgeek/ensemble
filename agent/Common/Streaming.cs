@@ -17,6 +17,7 @@ public sealed record ParsedResponse(ImmutableArray<Event> Events,
 
 public sealed partial class Engine
 {
+    internal TimeSpan StreamIdleTimeout { get; set; } = TimeSpan.FromMinutes(5);
     private static readonly string[] ChatReasoningFields = ["reasoning_content", "reasoning", "reasoning_details"];
 
     private static partial Task<T> ReadProviderAsync<T>(Func<Task<T>> read);

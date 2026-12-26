@@ -93,7 +93,7 @@ public sealed partial class Engine
         try
         {
             await using var stream = await ReadProviderAsync(() => response.Content.ReadAsStreamAsync(cancellation));
-            using var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true);
+            using var reader = new StreamReader(new IdleReadStream(stream, StreamIdleTimeout), Encoding.UTF8, true, 4096, leaveOpen: true);
             var data = new StringBuilder();
             bool hasData = false;
             // ReadLine accepts LF, CRLF and CR. SSE joins data fields with LF;
@@ -614,3 +614,39 @@ public sealed partial class Engine
         return state.Root;
     }
 }
+
+// Borrowed by StreamReader. The parser's await using owns the HTTP body.
+// Time the actual read, not line assembly, callbacks or the entire exchange.
+internal sealed class IdleReadStream(Stream source, TimeSpan limit) : Stream
+{
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(limit);
+        try
+        {
+            return await source.ReadAsync(buffer, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new ProviderStreamIdleException(limit);
+        }
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() { }
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+internal sealed class ProviderStreamIdleException(TimeSpan limit)
+    : TimeoutException($"Provider stream stalled: no data received for {limit.TotalSeconds:g} seconds.");

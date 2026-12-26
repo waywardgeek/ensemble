@@ -2290,3 +2290,19 @@ ordinary bullets, frozen requests and restored snapshots across providers.
 Older saves lack ranges: recognize the shipped `Enabled tools:` bullet format
 as a compatibility heuristic, not arbitrary custom headings. Old examples or
 past dialogue can still name a revoked tool; neither grants permission.
+
+## A silent provider stream after sleep
+
+An Agent kept accepting hints hours after its provider stream stopped during
+a tool argument. No completed call followed. Sleep preceded the observation;
+the logs did not establish whether the network or the provider stalled.
+The reader could wait indefinitely without EOF or an explicit interrupt.
+
+Chapter 6 now bounds each pending SSE body read instead of imposing a limit
+on the whole turn. A loopback Responses peer held the connection open after
+partial arguments. Before the fix the test had to cancel the read itself.
+With a short test deadline the exchange instead returned a provider failure
+without a callable result. Separate cases preserve caller cancellation and
+allow one line to take longer than the limit while bytes keep arriving.
+This reproduces silence, not a physical laptop sleep or a particular network
+failure. A timer cannot run while the machine is suspended.
