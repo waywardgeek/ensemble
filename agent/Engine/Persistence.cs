@@ -12,7 +12,7 @@ public sealed partial class Engine
         // A lost Model disables inference, not saving the retained conversation.
         // Use one documentary snapshot without resolving replacement credentials.
         var config = Parent().DocumentaryConfiguration();
-        var wire = RenderConfigured(new Context(instructions), config, "", false);
+        var wire = RenderConfigured(new Context(instructions), config, "", false, documentary: true);
         string system = config.Vendor switch
         {
             Vendor.Anthropic => wire["system"] is JsonArray systemBlocks

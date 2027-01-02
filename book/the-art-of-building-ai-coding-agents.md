@@ -328,7 +328,8 @@
   - [24.2 Taking the detour in C#](#242-taking-the-detour-in-c)
   - [24.3 Taking a measurement in C#](#243-taking-a-measurement-in-c)
   - [24.4 What the earlier detour taught us](#244-what-the-earlier-detour-taught-us)
-  - [24.5 Where this execution stops, and where the book continues](#245-where-this-execution-stops-and-where-the-book-continues)
+  - [24.5 The missing seventeen thousand tokens](#245-the-missing-seventeen-thousand-tokens)
+  - [24.6 Where this execution stops, and where the book continues](#246-where-this-execution-stops-and-where-the-book-continues)
 - [Chapter 25: Goals](#chapter-25-goals)
   - [§25.0 TL;DR: What to Build](#250-tldr-what-to-build)
   - [§25.1 Write an Objective, Not a Repeated Command](#251-write-an-objective-not-a-repeated-command)
@@ -389,7 +390,7 @@
   - [Review code, try it, then keep it](#review-code-try-it-then-keep-it)
   - [An Artifact without a card](#an-artifact-without-a-card)
   - [Implementation reference](#implementation-reference)
-  - [Take it for a spin](#take-it-for-a-spin-2)
+  - [Take it for a spin](#take-it-for-a-spin-3)
   - [Exercises](#exercises-2)
 - [Chapter 30: Crossing Over to Ensemble](#chapter-30-crossing-over-to-ensemble)
   - [TL;DR: finish the replacement, not another demonstration](#tldr-finish-the-replacement-not-another-demonstration)
@@ -413,6 +414,7 @@
   - [Recovering from refused exact edits](#recovering-from-refused-exact-edits)
   - [The stale enabled-tools list](#the-stale-enabled-tools-list)
   - [A silent provider stream after sleep](#a-silent-provider-stream-after-sleep)
+  - [The cache missed a whole manual](#the-cache-missed-a-whole-manual)
 - [Epilogue: What we can rebuild](#epilogue-what-we-can-rebuild)
   - [The expert stayed in the loop](#the-expert-stayed-in-the-loop)
   - [The interface is part of the system](#the-interface-is-part-of-the-system)
@@ -17503,7 +17505,10 @@ real cache miss; they do not promise universal reuse or dollar savings.
 
 ## TL;DR
 
-**This chapter is optional and has no separate grader.** If the public OAuth
+**The live detour is optional.** Exercise CP24 in §24.5 is offline and graded.
+The built-in Codex Astra 6.3 offering opts in. Put reusable instructions first
+in each eligible request, not once in History. Keep the temporary note at the
+top level. A change of manual can change the prefix. If the public OAuth
 route gives satisfactory measured reuse for your workload, keep it. For the
 failure observed here, Edition 3 now has an explicit Codex-backed C# path in
 both CLI and GUI. This is a separate grant, not a way to send Ensemble's public
@@ -17891,7 +17896,155 @@ became visible because we measured the real tool loop. The reverse lesson matter
 just as much: once the supported route works, stop maintaining an unnecessary
 detour.
 
-## 24.5 Where this execution stops, and where the book continues
+## 24.5 The missing seventeen thousand tokens
+
+Suppose we spend most of a turn reading yesterday's instructions. We send them
+again, word for word. Why did the cache miss them?
+
+Bill suspected the service left room at the end in case we changed a tool
+result. That's a good guess. Ensemble can shorten an old tool result after the
+model has read it once. To test the guess we turned that feature off. We still
+lost exactly 17,169 tokens on each of five turns. We didn't change a single
+item in the old conversation.
+
+Here's how to repeat the arithmetic. In a six-request synthetic Codex run,
+subtract the **next** request's cached tokens from the **previous** request's
+input tokens. The first request had 67,805 input tokens. The next reported
+50,636 cached. Don't subtract from the new input count. That would charge the
+cache for missing words it had never seen.
+
+Then we moved a 17,000-word block from `instructions` to the beginning of the
+user's text. The difference fell to 168 tokens. That experiment tells us
+something about placement. It gives us a terrible implementation. The user
+doesn't write the Agent's rules.
+
+### Who said it, and for how long?
+
+OpenAI's [prefix guide](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged)
+and [caching guide](https://developers.openai.com/api/docs/guides/prompt-caching)
+explain a change beginning with GPT-6.2. The service appends top-level
+`instructions` after the input, beyond the reusable part. Moving a key to the
+front of a JSON object won't move a token. Put reusable application guidance in
+the first **developer** message in the ordered `input` array. Keep the note
+for this turn in `instructions`.
+
+Try this small example on paper. The manual says “Report distances in miles.”
+Today's note says “Include the return trip.” Leave the note out tomorrow.
+What should still be there?
+
+```json
+{
+  "instructions": "Include the return trip.",
+  "input": [
+    {"type":"message", "role":"developer", "content":[
+      {"type":"input_text", "text":"Report distances in miles."}]},
+    {"type":"message", "role":"user", "content":[
+      {"type":"input_text", "text":"How far to town?"}]}
+  ]
+}
+```
+
+That's a fragment. Tomorrow the first message still belongs to the developer
+and `instructions` is the empty string. We tried explicit cache control on
+the subscription route. A block marker alone, explicit options alone and the
+two together each got HTTP 400. That doesn't diagnose every possible marker
+shape. It does tell us not to depend on those fields here. Leave the existing
+cache key alone. Don't borrow Anthropic's markers or try another account.
+
+### Exercise CP24: build the prefix
+
+Start with the supplied **pre-change** Edition 3 library (`fa926c91`), not the
+historical chapter endpoint. The public entry points are `Engine.Render` and
+`Engine.SavedConfiguration`. Work in the library, never in the grader.
+
+1. In `Engine/Render.cs`, follow `RenderConfigured` from the Responses
+   envelope through the choice of primary instructions, tool guidance or
+   skill manuals. Use the text **already selected**. Taking the original
+   configuration string would silently drop a loaded manual. Don't promote
+   dialogue, a tool result or a reminder into the developer's message.
+2. In `Common/Media.cs` append `bool CodexDeveloperPrefix = false` to
+   the value-like `ModelFeatures` record. Set it true on `gpt-6.3-astra`
+   alone in the built-in table. Find the row by name. Both Astras have the
+   same context capacity. A configured offering supplies its own value.
+   Read the selected configuration's features on each projection. Don't test
+   the name in the renderer or remember the first choice on the Agent.
+   Require all three: live Responses, Codex billing and the flag. This flag
+   says where the initial prompt goes, not whether later system messages or
+   temporary context are legal. For nonempty selected guidance,
+   prepend one message with the three fields and single block shown above.
+   Omit that message for empty guidance. Keep every original input item in
+   order. The Engine builds fresh JSON. The Agent still owns History. Loading
+   a new manual can change the prefix; an old prefix never grants a tool.
+3. Preserve the existing composition of request guidance and goals, in that
+   order, separated by two newlines when both exist. Use just that result as
+   `instructions`, including `""` when absent. Don't concatenate and then try
+   to split on blank lines. Manuals have paragraphs too. Other routes retain
+   the old projection, including its two newlines before a nonempty note.
+4. Follow the second caller in `Engine/Persistence.cs`. A saved
+   `system_prompt` documents the original guidance. It mustn't go blank
+   when the live envelope changes. An empty note doesn't identify a save:
+   most ordinary requests have no note. Keep the old documentary projection. If
+   you distinguish the two uses with a parameter, change the matching partial
+   declaration in `Common/Owners.cs` as well. No new stored state is needed.
+
+**Required offline check.** The isolated increment uses the ten retained
+CP24 cases, including the earlier Astra and API-key contracts. There are no
+chapter-only cases. This is a library exercise, not a reconstruction of
+Chapters 1–23. From the supplied project root, with Python 3, .NET 10 SDK
+and the prerequisite NuGet packages already cached, run:
+
+```sh
+export DOTNET=dotnet  # or the absolute SDK driver path
+python3 scripts/grade-codex-prefix/grade.py agent/Ensemble.csproj
+```
+
+The first path may point into a read-only grader directory. Supply your own
+project as the last argument. Python judges the result; neither C# nor Lyric
+implements the checks. A small C# adapter invokes the public library. Build
+and execution must exit zero. The adapter reads one JSON array and writes one
+JSON object per fixture, one per line, in order. Its stderr must be empty. Compare parsed JSON, ignoring
+object key order and formatting, preserving array order and string content.
+Inspect `grade.py` for the exact fields. Four cases switch the same Agent between Astra 6.3, Astra 6 and two
+offerings with the same synthetic wire name but opposite flags. Expect ten
+`PASS CP24/` lines and
+exit zero. An implementation with the new field but the old projection fails with
+`wrong message count`. The unmodified starter lacks the new field. A broken build
+isn't evidence of that defect. For the shared checkout also run the existing
+cumulative `make test` with `DOTNET` and `GO` set for your installation.
+
+### Take it for a Spin
+
+For an external grader, replace `scripts/grade-codex-prefix` in `PYTHONPATH`
+with the directory containing `grade.py` and `Adapter.cs`. From the same
+project root with `DOTNET` set, look at the actual JSON for an
+Agent with a manual. This uses disposable build files, no token and no
+provider request. The collector removes its temporary directory on exit.
+
+```sh
+PYTHONPATH=scripts/grade-codex-prefix python3 -B - <<'PY'
+from grade import collect
+from pathlib import Path
+turns = collect(Path('agent/Ensemble.csproj'))[1]
+for key in ('first', 'second', 'replay'):
+    wire = turns[key]
+    print(wire['input'][0]['role'], repr(wire['instructions']))
+PY
+```
+
+Expect `developer` three times. The notes are `''`, `'Only this turn'` and
+`''`. Try explaining why the second request didn't alter the third.
+
+The live follow-up used the same wire format before we replaced a model-name
+check with the capability. We tested switching offline. With the new developer
+message the first
+request still took 67,805 input tokens. The next reported 67,802 cached.
+Across the five warm requests, total cached divided by total input went from
+74.36% to 98.95% with shortening off and from 73.95% to 98.90% with it on.
+Shortening two results still cost us reuse at those sites. These are Codex
+usage reports for one synthetic workload, not a guarantee about charges,
+answer quality or tomorrow's cache.
+
+## 24.6 Where this execution stops, and where the book continues
 
 The optional Codex path is working through the actual C# application. It remains
 a separate, explicitly selected grant using a backend that can change; it is not
@@ -23298,6 +23451,22 @@ without a callable result. Separate cases preserve caller cancellation and
 allow one line to take longer than the limit while bytes keep arriving.
 This reproduces silence, not a physical laptop sleep or a particular network
 failure. A timer cannot run while the machine is suspended.
+
+## The cache missed a whole manual
+
+An unchanged Codex Astra 6.3 conversation still missed 17,169 tokens per
+turn. Removing tool shortening didn't help. Moving the same filler to user
+text isolated the placement effect but gave it the wrong authority. Chapter
+24 §24.5 now builds a developer prefix, leaving temporary guidance outside
+it. The previous-input shortfall fell to three tokens on unchanged turns.
+Explicit marker probes failed with HTTP 400. CP24 checks placement and
+replay offline; only the live synthetic runs measured reuse. Neither proves
+what the service stores internally.
+
+A confined student starting with the pre-change library passed all ten CP24
+cases on the first run. Two offerings with the same wire name but different
+capabilities caught a model-name shortcut in a deliberately faulty copy.
+The trial covered this increment, not a reconstruction of the whole book.
 
 ---
 

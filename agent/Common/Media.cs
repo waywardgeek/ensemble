@@ -21,7 +21,9 @@ public readonly record struct ModelFeatures(Media Media, bool Stream = false,
     ImmutableArray<string> ReasoningEfforts = default,
     ImmutableArray<string> ReasoningSummaries = default,
     bool RequireToolExplanation = false, bool ResponsesOnly = false,
-    long? ContextWindow = null, bool FunctionResponseImages = false, bool Ephemera = true);
+    long? ContextWindow = null, bool FunctionResponseImages = false, bool Ephemera = true,
+    // On Codex Responses only, stable guidance belongs in the first input message.
+    bool CodexDeveloperPrefix = false);
 
 // A request/admission refusal, distinct from malformed media or provider failure.
 public sealed class ImageBudgetExceededException : InvalidOperationException
@@ -70,7 +72,7 @@ public sealed partial class Engine
         (Vendor.OpenAI, "gpt-6.3-astra", new(Media.Image, Stream: true,
             ReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
             ReasoningSummaries: ["auto"], RequireToolExplanation: true, ResponsesOnly: true,
-            ContextWindow: 1_050_000)),
+            ContextWindow: 1_050_000, CodexDeveloperPrefix: true)),
         // GenerateContent input capabilities do not certify tool-response images.
         // https://aistudio.google.com/docs/models/gemini-4-carbon
         (Vendor.Gemini, "gemini-4-carbon",

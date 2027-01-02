@@ -2306,3 +2306,19 @@ without a callable result. Separate cases preserve caller cancellation and
 allow one line to take longer than the limit while bytes keep arriving.
 This reproduces silence, not a physical laptop sleep or a particular network
 failure. A timer cannot run while the machine is suspended.
+
+## The cache missed a whole manual
+
+An unchanged Codex Astra 6.3 conversation still missed 17,169 tokens per
+turn. Removing tool shortening didn't help. Moving the same filler to user
+text isolated the placement effect but gave it the wrong authority. Chapter
+24 §24.5 now builds a developer prefix, leaving temporary guidance outside
+it. The previous-input shortfall fell to three tokens on unchanged turns.
+Explicit marker probes failed with HTTP 400. CP24 checks placement and
+replay offline; only the live synthetic runs measured reuse. Neither proves
+what the service stores internally.
+
+A confined student starting with the pre-change library passed all ten CP24
+cases on the first run. Two offerings with the same wire name but different
+capabilities caught a model-name shortcut in a deliberately faulty copy.
+The trial covered this increment, not a reconstruction of the whole book.

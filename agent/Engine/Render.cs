@@ -11,11 +11,11 @@ public sealed partial class Engine
 
     internal partial JsonObject Render(Context context, string requestInstruction, bool automaticGoalReminder)
     {
-        return RenderConfigured(context, Parent().Configuration(), requestInstruction, automaticGoalReminder);
+        return RenderConfigured(context, Parent().Configuration(), requestInstruction, automaticGoalReminder, documentary: false);
     }
 
     private partial JsonObject RenderConfigured(Context context, Configuration config,
-        string requestInstruction, bool automaticGoalReminder)
+        string requestInstruction, bool automaticGoalReminder, bool documentary)
     {
         if (!config.Features.Ephemera && context.Ephemeral.Length > 0)
             throw new InvalidOperationException("This model does not support ephemera.");
@@ -109,7 +109,27 @@ public sealed partial class Engine
         {
             requestInstruction = requestInstruction.Length == 0 ? goal : requestInstruction + "\n\n" + goal;
         }
-        if (requestInstruction.Length > 0)
+        // Codex Astra 6.3 puts top-level instructions beyond the reusable prefix.
+        // Move only the selected durable guidance, never user data or a goal.
+        // A saved configuration describes that guidance, not its wire position.
+        if (!documentary && config.Surface == Surface.Responses
+            && config.Billing == BillingMode.Codex && config.Features.CodexDeveloperPrefix)
+        {
+            string stable = request["instructions"]!.GetValue<string>();
+            if (stable.Length > 0)
+            {
+                var block = new JsonObject { ["type"] = "input_text", ["text"] = stable };
+                var prefix = new JsonObject
+                {
+                    ["type"] = "message",
+                    ["role"] = "developer",
+                    ["content"] = new JsonArray(block)
+                };
+                request["input"]!.AsArray().Insert(0, prefix);
+            }
+            request["instructions"] = requestInstruction;
+        }
+        else if (requestInstruction.Length > 0)
         {
             // Append to the already-selected primary/tool guidance. No entry is
             // inserted into dialogue, so signed/opaque blocks remain untouched.
